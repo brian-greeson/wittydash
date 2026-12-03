@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-If using a file instead of exported variables, run `node --env-file=.env server.js` to start. Open `http://localhost:8080`. Set `PORT` to override the local port. On startup the app creates its table and index if needed, so the database role must be able to create them on the first run.
+If using a file instead of exported variables, run `node --env-file=.env server.js` to start. Open `http://localhost:8080`. Set `PORT` to override the local port. The first wind data request creates the table and index if needed, so the database role must be able to create them.
 
 ## Deploy to DigitalOcean App Platform
 
@@ -21,6 +21,8 @@ If using a file instead of exported variables, run `node --env-file=.env server.
 4. After deployment, check that `https://YOUR_HOST/up` returns HTTP 200, then open the dashboard at `https://YOUR_HOST/`. Both health paths respond directly from the web service. The dashboard is publicly readable. The token protects ingestion.
 
 Use verified TLS for the database connection. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
+
+The web service and `/up` start even when PostgreSQL is unconfigured or unavailable. The dashboard shows **Wind data unavailable** when it cannot read from PostgreSQL. Uploads return HTTP 503 when storage is unavailable or `INGEST_TOKEN` is unset. The app does not buffer those uploads. If a database error reports `ENOTFOUND`, verify that `DATABASE_URL` resolves to the attached database's actual hostname and that the binding references the correct component. Save configuration changes and redeploy.
 
 PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
 
