@@ -1,6 +1,7 @@
 import express from 'express';
 import pg from 'pg';
 import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
 const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
@@ -11,14 +12,31 @@ if (missing.length) {
 }
 let pool;
 let databaseReady;
+function databaseOptions() {
+  const options = { connectionString: DATABASE_URL, connectionTimeoutMillis: 3000 };
+  if (!PG_CA_CERT?.trim()) return options;
+
+  const url = new URL(DATABASE_URL);
+  const ssl = { ca: PG_CA_CERT.replace(/\\n/g, '\n'), rejectUnauthorized: true };
+  const cert = url.searchParams.get('sslcert');
+  const key = url.searchParams.get('sslkey');
+  if (cert) ssl.cert = readFileSync(cert, 'utf8');
+  if (key) ssl.key = readFileSync(key, 'utf8');
+
+  // node-postgres replaces the explicit ssl object when the URL supplies SSL options.
+  const sslnegotiation = url.searchParams.get('sslnegotiation');
+  if (sslnegotiation !== null) options.sslnegotiation = sslnegotiation;
+  for (const param of ['ssl', 'sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'sslnegotiation']) {
+    url.searchParams.delete(param);
+  }
+  return { ...options, connectionString: url.toString(), ssl };
+}
+
 async function queryWind(sql, params) {
   if (!DATABASE_URL?.trim()) throw Object.assign(new Error('Wind data unavailable'), { status: 503 });
   try {
-    pool ??= new pg.Pool({
-      connectionString: DATABASE_URL,
-      connectionTimeoutMillis: 3000,
-      ...(PG_CA_CERT ? { ssl: { ca: PG_CA_CERT.replace(/\\n/g, '\n'), rejectUnauthorized: true } } : {})
-    }).on('error', err => console.error('Idle database connection error', err.code ?? err.name));
+    pool ??= new pg.Pool(databaseOptions())
+      .on('error', err => console.error('Idle database connection error', err.code ?? err.name));
     // Share schema initialization across requests and allow a retry after a failure.
     databaseReady ??= pool.query(`
       CREATE TABLE IF NOT EXISTS wind_readings (
