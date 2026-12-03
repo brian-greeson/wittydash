@@ -25,7 +25,7 @@ app.get('/api/wind',async(req,res)=>{
  const latest=(await pool.query('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1')).rows[0]??null;
  res.set('Cache-Control','no-store').json({rows,latest,bucketMinutes:hours===168?5:null,serverTime:new Date().toISOString()});
 });
-app.get('/health',async(req,res)=>{await pool.query('SELECT 1');res.send('OK')});
+app.get(['/up', '/health'], (req, res) => res.status(200).send('OK'));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   if (err.status >= 400 && err.status < 500) return res.sendStatus(err.status);

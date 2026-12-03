@@ -16,9 +16,9 @@ If using a file instead of exported variables, run `node --env-file=.env server.
 ## Deploy to DigitalOcean App Platform
 
 1. Create a **Web Service** from `brian-greeson/wittydash`, branch `main`, with the repository root as the source directory.
-2. Set the build command to `npm install`, the run command to `npm start`, the HTTP port to `8080`, and the HTTP health check path to `/health`.
+2. Set the build command to `npm install`, the run command to `npm start`, and the HTTP port to `8080`. Under **Health Checks**, select HTTP and set the path to `/up` (or set `health_check.http_path: /up` in the app spec). Existing deployments can continue to use `/health`.
 3. Attach a persistent PostgreSQL database. Set `DATABASE_URL` and `INGEST_TOKEN` as encrypted runtime environment variables. The database must be reachable from App Platform. Use verified TLS. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
-4. After deployment, check that `https://YOUR_HOST/health` returns HTTP 200, then open the dashboard at `https://YOUR_HOST/`. The dashboard is publicly readable. The token protects ingestion.
+4. After deployment, check that `https://YOUR_HOST/up` returns HTTP 200, then open the dashboard at `https://YOUR_HOST/`. Both health paths respond directly from the web service. The dashboard is publicly readable. The token protects ingestion.
 
 PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
 
