@@ -1,0 +1,54 @@
+# Wind Station
+
+A self-hosted dashboard for Ecowitt wind speed, gusts and direction. The app uses Node.js 24 LTS, Express 5, PostgreSQL and Chart.js 4.
+
+## Run locally
+
+With PostgreSQL running, create an empty database and set `DATABASE_URL` to its connection URL. Set `INGEST_TOKEN` to a random URL-safe value generated with `openssl rand -hex 24`. Set both variables in your shell or put them in a local, ignored `.env` file.
+
+```sh
+npm install
+npm start
+```
+
+If using a file instead of exported variables, run `node --env-file=.env server.js` to start. Open `http://localhost:8080`. Set `PORT` to override the local port. On startup the app creates its table and index if needed, so the database role must be able to create them on the first run.
+
+## Deploy to DigitalOcean App Platform
+
+1. Create a **Web Service** from `brian-greeson/wittydash`, branch `main`, with the repository root as the source directory.
+2. Set the build command to `npm install`, the run command to `npm start`, the HTTP port to `8080`, and the HTTP health check path to `/health`.
+3. Attach a persistent PostgreSQL database. Set `DATABASE_URL` and `INGEST_TOKEN` as encrypted runtime environment variables. The database must be reachable from App Platform. Use verified TLS. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
+4. After deployment, check that `https://YOUR_HOST/health` returns HTTP 200, then open the dashboard at `https://YOUR_HOST/`. The dashboard is publicly readable. The token protects ingestion.
+
+PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
+
+## Configure Ecowitt customized uploads
+
+Use the device's **Weather Services → Customized** settings. For a device with HTTPS support in its customized uploader, enter:
+
+| Field | Value |
+| --- | --- |
+| Customized upload | Enabled |
+| Protocol type | Ecowitt |
+| Server hostname | The assigned `YOUR_HOST.ondigitalocean.app` hostname, without a scheme or path |
+| Path | `/api/wind/YOUR_TOKEN` |
+| Transport | HTTPS, if the uploader exposes this setting |
+| Port | `443` |
+| Upload interval | Shortest supported by the device |
+
+Replace `YOUR_TOKEN` with the exact runtime `INGEST_TOKEN`. HTTPS support depends on model and firmware. Entering port 443 alone does not enable TLS on a plain HTTP uploader.
+
+[DigitalOcean documents automatic HTTP-to-HTTPS upgrades](https://docs.digitalocean.com/products/app-platform/details/limits/). During an HTTP test, any `3xx` means the original POST did not reach this app. A station would need to follow the redirect, negotiate TLS and resend the same POST body. Some redirects can turn a POST into a GET, so confirm delivery on the dashboard. For an HTTP-only station, configure a relay on the trusted station network that accepts the same path over HTTP and forwards the POST body and content type directly to the app's HTTPS endpoint. In the station settings use the relay's hostname and listening port in place of the app hostname and port. Plain HTTP exposes the token on that network.
+
+## Verify uploads and dashboard
+
+Set `WIND_ORIGIN` to the local or deployed origin and export the matching `INGEST_TOKEN`. Send a form-encoded upload:
+
+```sh
+curl -sS -w '\nHTTP %{http_code}\n' "$WIND_ORIGIN/api/wind/$INGEST_TOKEN" \
+  --data 'windspeedmph=14.2&windgustmph=19.6&winddir=68'
+```
+
+Expect `OK` and HTTP 200. For the deployed redirect check, repeat with an `http://` origin and leave redirect following disabled. Test uploads are retained as real observations. Confirm a physical station by checking that the last received timestamp advances after its next upload.
+
+The dashboard polls every five seconds and updates the elapsed time every second. It marks readings stale after 60 seconds, so an upload interval of 60 seconds or more can show stale between uploads. Timestamps are assigned on receipt and displayed in the browser's local timezone. The 1h, 3h, 6h, 12h and 24h ranges plot individual readings. The 7d range shows the average speed and maximum gust for each five-minute bucket. Hover or touch the chart to inspect the values and sample count for each bucket. The headline metrics always show the latest individual observation.
