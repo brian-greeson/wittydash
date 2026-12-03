@@ -2,6 +2,7 @@ import express from 'express';
 import pg from 'pg';
 import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
 const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
 const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
@@ -33,7 +34,9 @@ function databaseOptions() {
 }
 
 async function queryWind(sql, params) {
-  if (!DATABASE_URL?.trim()) throw Object.assign(new Error('Wind data unavailable'), { status: 503 });
+  if (!DATABASE_URL?.trim()) {
+    throw Object.assign(new Error('DATABASE_URL is missing'), { status: 503 });
+  }
   try {
     pool ??= new pg.Pool(databaseOptions())
       .on('error', err => console.error('Idle database connection error', err.code ?? err.name));
@@ -54,26 +57,61 @@ async function queryWind(sql, params) {
     await databaseReady;
     return await pool.query(sql, params);
   } catch (err) {
-    console.error('Wind database request failed', err.code ?? err.name);
-    throw Object.assign(new Error('Wind data unavailable'), { status: 503 });
+    throw Object.assign(new Error(`Database request failed (${err.code ?? err.name})`), { status: 503 });
   }
 }
+
 const app=express(); app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const path = req.path.toLowerCase().replace(/\/$/, '') || '/';
+  if (['/', '/index.html', '/app.js', '/style.css', '/favicon.ico'].includes(path) || path.startsWith('/vendor/')) {
+    return next();
+  }
+
+  // Log fixed route labels, including when a request fails before routing.
+  let route = 'unmatched';
+  if (['/api/wind', '/up', '/health'].includes(path)) route = path;
+  else if (/^\/api\/wind\/[^/]+$/.test(path)) route = '/api/wind/:token';
+  else if (path === '/api' || path.startsWith('/api/')) route = '/api/*';
+
+  res.once('close', () => {
+    const status = res.writableFinished ? res.statusCode : null;
+    const error = status === null
+      ? 'Request closed before the response finished'
+      : res.locals.requestError ?? (status >= 400 ? STATUS_CODES[status] ?? 'Request failed' : undefined);
+    const entry = JSON.stringify({ method: req.method, route, status, success: !error, error });
+    if (error) console.error(entry);
+    else console.log(entry);
+  });
+  next();
+});
 app.use(express.urlencoded({extended:false,limit:'16kb'}));
 app.use('/vendor',express.static(resolve('node_modules/chart.js/dist')));
 app.use(express.static(resolve('public')));
 const number=(v,max)=>typeof v==='string' && v.trim()!=='' && Number.isFinite(Number(v)) && Number(v)>=0 && Number(v)<=max ? Number(v):null;
 app.post('/api/wind/:token',async(req,res)=>{
- if (!INGEST_TOKEN?.trim()) return res.sendStatus(503);
+ if (!INGEST_TOKEN?.trim()) {
+   res.locals.requestError = 'INGEST_TOKEN is missing';
+   return res.sendStatus(503);
+ }
  const a=Buffer.from(req.params.token), b=Buffer.from(INGEST_TOKEN);
- if(a.length!==b.length || !timingSafeEqual(a,b)) return res.sendStatus(403);
+ if(a.length!==b.length || !timingSafeEqual(a,b)) {
+   res.locals.requestError = 'Invalid ingestion token';
+   return res.sendStatus(403);
+ }
  const body=req.body??{}; const speed=number(body.windspeedmph,250),gust=number(body.windgustmph,250),direction=number(body.winddir,360);
- if(speed===null) return res.status(400).send('Invalid windspeedmph');
+ if(speed===null) {
+   res.locals.requestError = 'Invalid windspeedmph';
+   return res.status(400).send('Invalid windspeedmph');
+ }
  await queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)',[speed,gust,direction===360?0:direction]); res.send('OK');
 });
 app.get('/api/wind',async(req,res)=>{
   const hours = Number(req.query.hours ?? 3);
-  if (![1, 3, 6, 12, 24, 168].includes(hours)) return res.sendStatus(400);
+  if (![1, 3, 6, 12, 24, 168].includes(hours)) {
+    res.locals.requestError = 'Unsupported history range';
+    return res.sendStatus(400);
+  }
   const bucketMinutes = hours === 168 ? 5 : null;
   res.set('Cache-Control', 'no-store');
   try {
@@ -84,15 +122,18 @@ app.get('/api/wind',async(req,res)=>{
     res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString()});
   } catch (err) {
     if (err.status !== 503) throw err;
+    res.locals.requestError = err.message;
     res.json({rows: [], latest: null, bucketMinutes, serverTime: new Date().toISOString(), storageAvailable: false});
   }
 });
 app.get(['/up', '/health'], (req, res) => res.status(200).send('OK'));
 app.use((err, req, res, next) => {
+  res.locals.requestError = err.status === 503
+    ? err.message
+    : err.type ?? err.code ?? err.name;
   if (res.headersSent) return next(err);
   if (err.status === 503) return res.set('Cache-Control', 'no-store').status(503).send('Wind data unavailable');
   if (err.status >= 400 && err.status < 500) return res.sendStatus(err.status);
-  console.error('Request failed', err.code ?? err.name);
   res.status(500).send('Server error');
 });
 app.listen(Number(PORT),'0.0.0.0');
