@@ -17,8 +17,10 @@ If using a file instead of exported variables, run `node --env-file=.env server.
 
 1. Create a **Web Service** from `brian-greeson/wittydash`, branch `main`, with the repository root as the source directory.
 2. Set the build command to `npm install`, the run command to `npm start`, and the HTTP port to `8080`. Under **Health Checks**, select HTTP and set the path to `/up` (or set `health_check.http_path: /up` in the app spec). Existing deployments can continue to use `/health`.
-3. Attach a persistent PostgreSQL database. Set `DATABASE_URL` and `INGEST_TOKEN` as encrypted runtime environment variables. The database must be reachable from App Platform. Use verified TLS. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
+3. Attach a persistent PostgreSQL database. In **Settings → Web Service → Environment Variables**, verify that `DATABASE_URL` is available at **Run Time**. If App Platform has not added it, set its value to `${db.DATABASE_URL}`, replacing `db` with the attached database component name. For an external database, use its PostgreSQL connection string as an encrypted runtime variable. Set `INGEST_TOKEN` as a separate encrypted runtime variable.
 4. After deployment, check that `https://YOUR_HOST/up` returns HTTP 200, then open the dashboard at `https://YOUR_HOST/`. Both health paths respond directly from the web service. The dashboard is publicly readable. The token protects ingestion.
+
+Use verified TLS for the database connection. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
 
 PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
 

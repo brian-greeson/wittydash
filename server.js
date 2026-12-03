@@ -3,7 +3,12 @@ import pg from 'pg';
 import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
-if (!DATABASE_URL || !INGEST_TOKEN) throw new Error('DATABASE_URL and INGEST_TOKEN required');
+const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
+  .filter(([, value]) => !value?.trim())
+  .map(([name]) => name);
+if (missing.length) {
+  throw new Error(`Missing required runtime environment variables: ${missing.join(', ')}`);
+}
 const pool = new pg.Pool({connectionString:DATABASE_URL, connectionTimeoutMillis:5000, ...(PG_CA_CERT ? {ssl:{ca:PG_CA_CERT.replace(/\\n/g,'\n'),rejectUnauthorized:true}} : {})});
 pool.on('error', err => console.error('Idle database connection error', err.code ?? err.name));
 await pool.query(`CREATE TABLE IF NOT EXISTS wind_readings (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, received_at timestamptz NOT NULL DEFAULT clock_timestamp(), speed real NOT NULL, gust real, direction real); CREATE INDEX IF NOT EXISTS wind_received_idx ON wind_readings(received_at);`);
