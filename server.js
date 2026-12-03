@@ -9,17 +9,16 @@ const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
 if (missing.length) {
   console.warn(`Missing runtime environment variables: ${missing.join(', ')}`);
 }
-const pool = DATABASE_URL?.trim() ? new pg.Pool({
-  connectionString: DATABASE_URL,
-  connectionTimeoutMillis: 3000,
-  ...(PG_CA_CERT ? { ssl: { ca: PG_CA_CERT.replace(/\\n/g, '\n'), rejectUnauthorized: true } } : {})
-}) : null;
-pool?.on('error', err => console.error('Idle database connection error', err.code ?? err.name));
-
+let pool;
 let databaseReady;
 async function queryWind(sql, params) {
-  if (!pool) throw Object.assign(new Error('Wind data unavailable'), { status: 503 });
+  if (!DATABASE_URL?.trim()) throw Object.assign(new Error('Wind data unavailable'), { status: 503 });
   try {
+    pool ??= new pg.Pool({
+      connectionString: DATABASE_URL,
+      connectionTimeoutMillis: 3000,
+      ...(PG_CA_CERT ? { ssl: { ca: PG_CA_CERT.replace(/\\n/g, '\n'), rejectUnauthorized: true } } : {})
+    }).on('error', err => console.error('Idle database connection error', err.code ?? err.name));
     // Share schema initialization across requests and allow a retry after a failure.
     databaseReady ??= pool.query(`
       CREATE TABLE IF NOT EXISTS wind_readings (
@@ -55,10 +54,20 @@ app.post('/api/wind/:token',async(req,res)=>{
  await queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)',[speed,gust,direction===360?0:direction]); res.send('OK');
 });
 app.get('/api/wind',async(req,res)=>{
- const hours=Number(req.query.hours??3); if(![1,3,6,12,24,168].includes(hours)) return res.sendStatus(400);
- const {rows}=hours===168 ? await queryWind(`SELECT to_timestamp(floor(extract(epoch from received_at)/300)*300) AS received_at, avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples FROM wind_readings WHERE received_at >= now()-$1*interval '1 hour' GROUP BY 1 ORDER BY 1`,[hours]) : await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at >= now()-$1*interval \'1 hour\' ORDER BY received_at,id',[hours]);
- const latest=(await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1')).rows[0]??null;
- res.set('Cache-Control','no-store').json({rows,latest,bucketMinutes:hours===168?5:null,serverTime:new Date().toISOString()});
+  const hours = Number(req.query.hours ?? 3);
+  if (![1, 3, 6, 12, 24, 168].includes(hours)) return res.sendStatus(400);
+  const bucketMinutes = hours === 168 ? 5 : null;
+  res.set('Cache-Control', 'no-store');
+  try {
+    const {rows} = bucketMinutes
+      ? await queryWind(`SELECT to_timestamp(floor(extract(epoch from received_at)/300)*300) AS received_at, avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples FROM wind_readings WHERE received_at >= now()-$1*interval '1 hour' GROUP BY 1 ORDER BY 1`, [hours])
+      : await queryWind("SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at >= now()-$1*interval '1 hour' ORDER BY received_at,id", [hours]);
+    const {rows: [latest = null]} = await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1');
+    res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString()});
+  } catch (err) {
+    if (err.status !== 503) throw err;
+    res.json({rows: [], latest: null, bucketMinutes, serverTime: new Date().toISOString(), storageAvailable: false});
+  }
 });
 app.get(['/up', '/health'], (req, res) => res.status(200).send('OK'));
 app.use((err, req, res, next) => {

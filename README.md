@@ -22,7 +22,7 @@ If using a file instead of exported variables, run `node --env-file=.env server.
 
 Use verified TLS for the database connection. If your database needs a custom CA, set `PG_CA_CERT` to the PEM (literal or escaped newlines) and omit URL SSL parameters such as `sslmode` and `sslrootcert` so the client uses that CA.
 
-The web service and `/up` start even when PostgreSQL is unconfigured or unavailable. The dashboard shows **Wind data unavailable** when it cannot read from PostgreSQL. Uploads return HTTP 503 when storage is unavailable or `INGEST_TOKEN` is unset. The app does not buffer those uploads. If a database error reports `ENOTFOUND`, verify that `DATABASE_URL` resolves to the attached database's actual hostname and that the binding references the correct component. Save configuration changes and redeploy.
+The web service and `/up` start even when PostgreSQL is unconfigured or unavailable. When PostgreSQL is unavailable, `GET /api/wind` still returns HTTP 200 with empty readings and `storageAvailable: false`. The dashboard shows **Wind data unavailable** and keeps polling. PostgreSQL is needed to retrieve or save readings. The ingestion token is needed to accept uploads. Uploads return HTTP 503 when storage is unavailable or `INGEST_TOKEN` is unset. The app does not buffer those uploads. If a database error reports `ENOTFOUND`, verify that `DATABASE_URL` resolves to the attached database's actual hostname and that the binding references the correct component. Save configuration changes and redeploy.
 
 PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
 
