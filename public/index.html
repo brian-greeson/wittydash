@@ -20,29 +20,29 @@
     </header>
 
     <section id="conditions" class="conditions" aria-label="Latest conditions" data-state="waiting">
-      <div class="conditions-toolbar">
-        <div class="freshness">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="status" role="status">Connecting…</span>
-          <time id="reading-age"></time>
-        </div>
-        <div class="session-controls">
-          <button type="button" id="session-chip" aria-haspopup="dialog" aria-controls="session-dialog">Session</button>
-          <button type="button" id="session-info" aria-label="About session features" aria-haspopup="dialog" aria-controls="session-help"><span aria-hidden="true">i</span></button>
-        </div>
+      <div class="freshness">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status" role="status">Connecting…</span>
+        <time id="reading-age"></time>
       </div>
-      <div class="compass">
-        <div class="compass-face" aria-hidden="true">
-          <span class="cardinal north">N</span>
-          <span class="cardinal east">E</span>
-          <span class="cardinal south">S</span>
-          <span class="cardinal west">W</span>
-          <span id="bearing" class="bearing" hidden></span>
+      <div class="wind-summary">
+        <div class="compass">
+          <div class="compass-face" aria-hidden="true">
+            <span class="cardinal north">N</span>
+            <span class="cardinal east">E</span>
+            <span class="cardinal south">S</span>
+            <span class="cardinal west">W</span>
+            <span id="bearing" class="bearing" hidden></span>
+          </div>
+          <div class="compass-values">
+            <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
+            <div class="gust">Gust <span id="gust">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
+          </div>
         </div>
-        <div class="compass-values">
-          <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
-          <div class="gust">Gust <span id="gust">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
-        </div>
+        <dl class="thrash">
+          <dt>Thrash Factor</dt>
+          <dd id="thrash-factor" title="How much stronger the gust is than the wind speed">—</dd>
+        </dl>
       </div>
       <span id="direction" class="sr-only">Direction unavailable</span>
     </section>
@@ -71,49 +71,5 @@
       </div>
     </section>
   </main>
-
-  <dialog id="session-dialog" aria-labelledby="session-title">
-    <header class="dialog-header">
-      <h2 id="session-title">Session</h2>
-      <form method="dialog"><button type="submit" aria-label="Close session">×</button></form>
-    </header>
-    <div id="ride-mode" class="ride-mode" role="group" aria-label="Riding mode">
-      <button type="button" data-mode="kite" aria-pressed="true">Kite</button>
-      <button type="button" data-mode="wing" aria-pressed="false">Wing</button>
-    </div>
-    <dl class="session-stats">
-      <div><dt>Shred Time</dt><dd id="shred-time">—</dd></div>
-      <div><dt>Mega Boost</dt><dd id="boost-count">—</dd></div>
-      <div><dt>Lull Patrol</dt><dd id="lull-time">—</dd></div>
-      <div><dt>Gust Goblin</dt><dd id="gust-spread">—</dd></div>
-    </dl>
-    <p id="session-coverage" class="session-coverage" role="status">Loading recent readings…</p>
-    <form id="zone-form" class="zone-form">
-      <label>Shred minimum <span data-speed-unit>mph</span>
-        <input id="shred-min" type="number" inputmode="decimal" min="0" step="any" required aria-describedby="zone-units">
-      </label>
-      <label>Boost threshold <span data-speed-unit>mph</span>
-        <input id="boost-min" type="number" inputmode="decimal" min="0" step="any" required aria-describedby="zone-units">
-      </label>
-      <button type="submit">Save zones</button>
-      <span id="zone-units" class="sr-only">Values use the selected wind speed unit.</span>
-      <span id="zone-status" class="sr-only" role="status"></span>
-    </form>
-  </dialog>
-
-  <dialog id="session-help" aria-labelledby="session-help-title">
-    <header class="dialog-header">
-      <h2 id="session-help-title">About the Session</h2>
-      <form method="dialog"><button type="submit" aria-label="Close session help">×</button></form>
-    </header>
-    <dl class="session-definitions">
-      <div><dt>Ripping</dt><dd>The latest fresh wind reading meets your Shred minimum.</dd></div>
-      <div><dt>Shred Time</dt><dd>Minutes at or above your Shred minimum in the last 30 minutes.</dd></div>
-      <div><dt>Mega Boost</dt><dd>Readings at or above your Boost gust threshold in the last 30 minutes.</dd></div>
-      <div><dt>Lull Patrol</dt><dd>Minutes below your Shred minimum in the last 30 minutes.</dd></div>
-      <div><dt>Gust Goblin</dt><dd>How much the latest gust exceeded the wind speed.</dd></div>
-      <div><dt>Kite and Wing</dt><dd>Each mode keeps its own thresholds. Time totals skip gaps longer than two minutes.</dd></div>
-    </dl>
-  </dialog>
 </body>
 </html>

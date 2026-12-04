@@ -2,6 +2,8 @@
 
 A self-hosted dashboard for Ecowitt weather stations. It shows wind speed and gusts in mph or knots, wind direction on a compass, and recent history. Built with Node.js 24, Express, PostgreSQL, and Chart.js.
 
+**Thrash Factor** shows how much stronger the latest gust is than the wind speed. A 24 mph gust in 16 mph wind is 50%. The number shifts from green at 0% to red at 100% and above. Calm wind or missing readings show a dash.
+
 ## Configuration
 
 Use the console's built-in Ecowitt.net upload service. Create both API keys in the Ecowitt.net account that owns the station. [Ecowitt API setup](https://doctest.ecowitt.net/getting-started/getting-started)

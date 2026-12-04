@@ -46,25 +46,6 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .units button { min-width: 48px; padding: 0 8px; }
 
 .conditions { grid-area: conditions; padding-bottom: 16px; min-width: 0; text-align: center; }
-.conditions-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 2px 6px;
-}
-.session-controls, .ride-mode { display: flex; gap: 4px; }
-#session-chip { padding-inline: 9px; }
-#session-chip[data-ripping="true"] { color: var(--wind); border-color: var(--wind); }
-#session-info { width: 44px; padding: 0; background: transparent; border-color: transparent; }
-#session-info span {
-  display: inline-grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
 .freshness {
   display: flex;
   justify-content: center;
@@ -88,13 +69,22 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   --gust: #c9aa88;
 }
 
+.wind-summary {
+  --compass-size: clamp(104px, min(38vw, 28dvh), 172px);
+  --thrash-width: clamp(62px, 18vw, 92px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  padding-left: 18px;
+  margin-top: 17px;
+}
 .compass {
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(104px, min(38vw, 28dvh), 172px);
+  width: min(var(--compass-size), calc(100% - var(--thrash-width) - 22px));
   aspect-ratio: 1;
-  margin: 17px auto 0;
 }
 
 .compass-face { position: absolute; inset: 0; border: 1px solid #65839f; border-radius: 50%; }
@@ -127,6 +117,16 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .compass-values { position: relative; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .speed { color: var(--wind); font-size: clamp(29px, 10vw, 46px); font-weight: 750; letter-spacing: -.06em; line-height: 1; }
 .gust { color: var(--gust); font-size: 15px; font-weight: 650; }
+.thrash { flex: 0 0 var(--thrash-width); min-width: 0; margin: 0; }
+.thrash dt { color: var(--secondary); font-size: 12px; font-weight: 650; line-height: 1.15; }
+.thrash dd {
+  margin: 3px 0 0;
+  color: var(--thrash-color, var(--secondary));
+  font-size: clamp(19px, 5vw, 28px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 
 .panel {
   grid-area: history;
@@ -162,47 +162,9 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   white-space: nowrap;
 }
 
-dialog {
-  width: min(460px, calc(100% - 20px));
-  max-height: calc(100dvh - 20px);
-  margin: auto;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--panel);
-  color: inherit;
-}
-dialog::backdrop { background: #030914b8; }
-.dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-.dialog-header h2 { margin: 0; font-size: 21px; }
-.dialog-header button { min-width: 44px; font-size: 22px; }
-.ride-mode button { flex: 1; }
-.session-stats, .session-definitions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
-.session-stats > div, .session-definitions > div { background: #17283b; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
-.session-stats dt, .session-definitions dt { font-size: 13px; }
-.session-stats dd { margin: 3px 0 0; color: var(--wind); font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
-#boost-count, #gust-spread { color: var(--gust); }
-.session-definitions dd, .session-coverage { margin: 4px 0 0; color: var(--secondary); font-size: 12px; }
-.session-coverage { margin-bottom: 8px; }
-.zone-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 6px; }
-.zone-form label { display: block; color: var(--secondary); font-size: 12px; }
-.zone-form input {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 4px;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #0b1420;
-  color: #edf6ff;
-  font: inherit;
-  font-size: 16px;
-}
-.zone-form button { padding-inline: 8px; }
-
 @media (orientation: portrait) and (min-width: 700px) {
   main { max-width: 1040px; gap: 14px; }
-  .compass { width: 192px; }
+  .wind-summary { --compass-size: 192px; }
   .panel { padding: 12px; }
 }
 
@@ -214,8 +176,8 @@ dialog::backdrop { background: #030914b8; }
   .page-header { flex-wrap: wrap; }
   h1 { font-size: clamp(19px, 2.4vw, 30px); }
   .conditions { align-self: center; }
-  .compass { width: min(clamp(96px, 39dvh, 238px), calc(100% - 36px)); }
-  .speed { font-size: clamp(30px, 12dvh, 58px); }
+  .wind-summary { --compass-size: clamp(96px, 39dvh, 238px); --thrash-width: clamp(62px, 8vw, 92px); }
+  .speed { font-size: clamp(28px, 5vw, 52px); }
 }
 
 @media (min-width: 700px) and (orientation: portrait), (min-width: 950px) and (orientation: landscape) {
@@ -225,12 +187,8 @@ dialog::backdrop { background: #030914b8; }
 }
 
 @media (max-height: 360px) and (orientation: landscape) {
-  .compass { width: min(clamp(84px, 31dvh, 126px), calc(100% - 36px)); margin-top: 13px; }
-  .speed { font-size: clamp(25px, 9dvh, 36px); }
+  .wind-summary { --compass-size: clamp(84px, 31dvh, 126px); margin-top: 15px; }
+  .speed { font-size: clamp(25px, 8dvh, 32px); }
   .gust { font-size: 13px; }
   .freshness { min-height: 26px; padding-block: 2px; }
-  dialog { width: min(580px, calc(100% - 20px)); padding: 8px; }
-  .session-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .session-definitions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .session-stats > div, .session-definitions > div { padding: 5px 8px; }
 }

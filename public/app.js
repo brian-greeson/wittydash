@@ -1,4 +1,4 @@
-import { createSession, MPH_TO_KNOTS } from './session.js';
+const MPH_TO_KNOTS = 0.86897624;
 
 const $ = id => document.getElementById(id);
 const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -34,48 +34,9 @@ let offset = 0;
 let failure = null;
 let loading = false;
 let loaded = false;
-let sessionLoading = false;
-
-const session = createSession({
-  getUnit: () => unit,
-  onOpen: () => requestedRange === '0.5' ? refresh() : refreshSessionHistory(),
-  onZonesChange: () => chart.render()
-});
-
-const zoneGuides = {
-  id: 'wind-zone-guides',
-  beforeDatasetsDraw(plot) {
-    if (!historyRows.length) return;
-    const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = plot;
-    const { shred, boost } = session.zones();
-    const guides = [
-      { value: shred, label: 'Shred zone', color: '#87ddd3', side: 'left' },
-      { value: boost, label: 'Mega Boost', color: '#ffd199', side: 'right' }
-    ];
-    ctx.save();
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.setLineDash([4, 4]);
-    for (const { value, label, color, side } of guides) {
-      const level = y.getPixelForValue(displaySpeed(value));
-      if (level <= top || level >= bottom) continue;
-      ctx.strokeStyle = color + '80';
-      ctx.beginPath();
-      ctx.moveTo(left, level);
-      ctx.lineTo(right, level);
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.textAlign = side;
-      const fitsAbove = level - top >= 16;
-      ctx.textBaseline = fitsAbove ? 'bottom' : 'top';
-      ctx.fillText(label, side === 'left' ? left + 4 : right - 4, level + (fitsAbove ? -3 : 3));
-    }
-    ctx.restore();
-  }
-};
 
 const chart = new Chart($('wind'), {
   type: 'line',
-  plugins: [zoneGuides],
   data: {
     datasets: [
       { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d0', order: 1 },
@@ -88,11 +49,11 @@ const chart = new Chart($('wind'), {
         order: 1
       },
       {
-        label: '10m avg', data: [], borderColor: '#7ddcff', borderDash: [4, 3],
+        label: '10m avg', data: [], borderColor: '#7ddcff', backgroundColor: '#7ddcff', borderDash: [4, 3],
         pointRadius: 0, spanGaps: false
       },
       {
-        label: '60m avg', data: [], borderColor: '#d1adff', borderDash: [8, 4],
+        label: '60m avg', data: [], borderColor: '#d1adff', backgroundColor: '#d1adff', borderDash: [8, 4],
         pointRadius: 0, spanGaps: false
       }
     ]
@@ -115,6 +76,7 @@ const chart = new Chart($('wind'), {
         callbacks: {
           title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.bucketMinutes ? ` · ${item.raw.bucketMinutes}-min bucket` : ''),
           label: item => `${item.dataset.label}: ${formatSpeed(item.parsed.y)} ${unit}`,
+          labelTextColor: item => item.datasetIndex >= 2 ? item.dataset.borderColor : undefined,
           afterBody: ([item]) => {
             const { direction, samples } = item.raw;
             if (samples != null) return `${samples} readings`;
@@ -155,6 +117,18 @@ function updateUnits() {
 
 function renderLatest() {
   updateUnits();
+  const { speed, gust } = latest ?? {};
+  const factor = speed > 0 && Number.isFinite(gust) ? Math.max(0, 100 * (gust - speed) / speed) : null;
+  const thrash = $('thrash-factor');
+  thrash.textContent = factor === null ? '—' : `${Math.round(factor)}%`;
+  if (factor === null) {
+    thrash.style.removeProperty('--thrash-color');
+  } else {
+    const intensity = Math.min(factor, 100);
+    // Move continuously through green, amber, and red at 0%, 50%, and 100%.
+    const hue = intensity <= 50 ? 145 - 2.1 * intensity : 0.8 * (100 - intensity);
+    thrash.style.setProperty('--thrash-color', `hsl(${hue} 85% 68%)`);
+  }
   const direction = latest?.direction;
   const hasDirection = Number.isFinite(direction);
   $('bearing').hidden = !hasDirection;
@@ -185,7 +159,6 @@ function setStatus(message, state, ageText = '') {
   // Change the live region only when the status changes.
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
-  session.setReading(latest, state);
 }
 
 function updateFreshness() {
@@ -229,19 +202,6 @@ async function loadWind(query) {
   return response.json();
 }
 
-async function refreshSessionHistory() {
-  if (!session.isOpen() || sessionLoading) return;
-  sessionLoading = true;
-  try {
-    const data = await loadWind('hours=0.5');
-    session.setHistory(data.storageAvailable === false ? null : data);
-  } catch {
-    session.setHistory(null);
-  } finally {
-    sessionLoading = false;
-  }
-}
-
 async function refresh() {
   if (loading) return;
   loading = true;
@@ -253,7 +213,6 @@ async function refresh() {
     const query = daylight ? 'range=daylight' : `hours=${range}`;
     const data = await loadWind(`${query}&view=chart`);
     if (range !== requestedRange) return;
-    if (range === '0.5') session.setHistory(data.storageAvailable === false ? null : data);
 
     if (data.daylightAvailable === false) {
       rangeNote = 'Daylight times unavailable';
@@ -297,18 +256,12 @@ async function refresh() {
     } else if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
     else $('empty').textContent = '';
   } catch {
-    if (range === requestedRange) {
-      failure = 'Connection lost';
-      if (range === '0.5') session.setHistory(null);
-    }
+    if (range === requestedRange) failure = 'Connection lost';
   } finally {
     loading = false;
     updateFreshness();
     if (range !== requestedRange) refresh();
-    else {
-      updateRangeFeedback();
-      if (range !== '0.5') refreshSessionHistory();
-    }
+    else updateRangeFeedback();
   }
 }
 
@@ -322,7 +275,6 @@ $('units').addEventListener('click', event => {
     // Storage access is optional.
   }
   updateUnits();
-  session.updateUnits();
   renderChart();
 });
 
