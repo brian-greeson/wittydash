@@ -11,7 +11,13 @@ if (!DATABASE_URL?.trim()) {
 let pool;
 let databaseReady;
 function databaseOptions() {
-  const options = { connectionString: DATABASE_URL, connectionTimeoutMillis: 3000 };
+  const options = {
+    connectionString: DATABASE_URL,
+    connectionTimeoutMillis: 3000,
+    statement_timeout: 3000,
+    // Bound the wait even if the database cannot return a timeout response.
+    query_timeout: 3500
+  };
   if (!PG_CA_CERT?.trim()) return options;
 
   const url = new URL(DATABASE_URL);
