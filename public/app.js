@@ -254,6 +254,14 @@ moreRanges.addEventListener('change', () => {
   if (nextRange) requestRange(nextRange);
 });
 
+document.addEventListener('pointerdown', event => {
+  if ($('chart-region').contains(event.target)) return;
+  if (!chart.getActiveElements().length && !chart.tooltip.getActiveElements().length) return;
+  chart.setActiveElements([]);
+  chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+  chart.render();
+}, { capture: true });
+
 updateUnits();
 setInterval(updateFreshness, 1000);
 setInterval(refresh, 5000);
