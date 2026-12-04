@@ -11,21 +11,52 @@ const shortTime = (time, timeZone) => new Date(time).toLocaleTimeString(undefine
   timeZone, hour: 'numeric', minute: '2-digit'
 });
 
-const unitStorageKey = 'wind-station-unit';
-let unit = 'mph';
-try {
-  if (localStorage.getItem(unitStorageKey) === 'kt') unit = 'kt';
-} catch {
-  // The dashboard still works when storage is blocked.
+const preferenceCookie = 'wind-station-preferences=';
+const previousUnitKey = 'wind-station-unit';
+const rangeButtons = [...document.querySelectorAll('#ranges button')];
+const moreRanges = $('more-ranges');
+const defaultRange = '0.5';
+
+function readPreferences() {
+  try {
+    return document.cookie.split('; ').find(cookie => cookie.startsWith(preferenceCookie))
+      ?.slice(preferenceCookie.length).split('~') ?? [];
+  } catch {
+    return [];
+  }
+}
+
+const [savedUnit, savedRange] = readPreferences();
+let unit = savedUnit === 'kt' ? 'kt' : 'mph';
+let preferredRange = rangeButtons.some(button => button.dataset.range === savedRange) ? savedRange : defaultRange;
+
+function savePreferences() {
+  try {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${preferenceCookie}${unit}~${preferredRange}; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+    if (readPreferences()[0] === unit) localStorage.removeItem(previousUnitKey);
+  } catch {
+    // Preferences still work for the current visit when storage is blocked.
+  }
+}
+
+if (savedUnit !== 'mph' && savedUnit !== 'kt') {
+  try {
+    const previousUnit = localStorage.getItem(previousUnitKey);
+    if (previousUnit === 'mph' || previousUnit === 'kt') {
+      unit = previousUnit;
+      savePreferences();
+    }
+  } catch {
+    // First-time visitors can use the defaults without browser storage.
+  }
 }
 const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? MPH_TO_KNOTS : 1);
 
-let activeRange = '0.5';
-let requestedRange = activeRange;
+let activeRange = defaultRange;
+let requestedRange = preferredRange;
 let chartTimeZone;
 let rangeNote = '';
-const rangeButtons = [...document.querySelectorAll('#ranges button')];
-const moreRanges = $('more-ranges');
 let latest = null;
 let thrashBaseline = null;
 let historyRows = [];
@@ -250,6 +281,7 @@ async function refresh() {
 
     if (data.daylightAvailable === false) {
       rangeNote = 'Daylight times unavailable';
+      if (!loaded) requestedRange = defaultRange;
       return;
     }
     rangeNote = '';
@@ -306,17 +338,15 @@ $('units').addEventListener('click', event => {
   const nextUnit = event.target.closest('button')?.dataset.unit;
   if (!nextUnit || nextUnit === unit) return;
   unit = nextUnit;
-  try {
-    localStorage.setItem(unitStorageKey, unit);
-  } catch {
-    // Storage access is optional.
-  }
+  savePreferences();
   updateUnits();
   renderChart();
 });
 
 function requestRange(nextRange) {
   requestedRange = nextRange;
+  preferredRange = nextRange;
+  savePreferences();
   rangeNote = '';
   updateRangeFeedback();
   refresh();
