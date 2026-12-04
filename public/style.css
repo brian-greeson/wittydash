@@ -160,8 +160,24 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   background: var(--thrash-color);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
-.thrash-readout { position: relative; display: grid; justify-items: center; line-height: 1.1; margin: 0; width: 75%; }
-.thrash dt { color: var(--secondary); font-size: clamp(8px, 10cqi, 14px); font-weight: 650; white-space: nowrap; }
+.thrash-readout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  line-height: 1.1;
+  margin: 0;
+}
+.thrash dt {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  color: var(--secondary);
+  font-size: clamp(10px, 10cqi, 14px);
+  font-weight: 650;
+  white-space: nowrap;
+}
 .thrash dd { margin: 0; }
 #thrash-factor {
   grid-row: 1;
