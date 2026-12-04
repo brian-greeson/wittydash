@@ -8,7 +8,7 @@ function setStatus(message, state) {
   $('status').dataset.state = state;
 }
 function age(){if(!latest){setStatus(failure ?? (loaded?'No readings yet':'Connecting…'), failure?'error':'waiting');return}const s=Math.max(0,Math.floor((Date.now()+offset-Date.parse(latest.received_at))/1000));const elapsed=s<60?`${s}s`:s<3600?`${Math.floor(s/60)}m ${s%60}s`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`;$('updated').textContent=`Last reading ${clock(latest.received_at)} · ${elapsed} ago`;if (failure) setStatus(failure, 'error');
-else if (s >= 60) setStatus('Station stale', 'stale');
+else if (s >= 5 * 60) setStatus('Station stale', 'stale');
 else setStatus('Receiving data', 'live');}
 async function refresh(){if(loading)return;loading=true;const range=hours;try{const r=await fetch(`/api/wind?hours=${range}`,{cache:'no-store',signal:AbortSignal.timeout(4500)});if (!r.ok) throw new Error();
 const data = await r.json();
