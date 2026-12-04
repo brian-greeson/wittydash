@@ -1,9 +1,11 @@
 const minute = 60_000;
-const staleMs = 5 * minute;
 
 export function movingAverages(rawRows, chartRows, start, end, intervalMinutes) {
-  if (!rawRows.length || end < start) return [];
-  const readings = rawRows.map(row => ({ time: +row.received_at, speed: row.speed }));
+  const readings = rawRows.map(row => ({ time: +row.received_at, speed: row.speed }))
+    .filter(({ time, speed }) => Number.isFinite(time) && Number.isFinite(speed) && speed >= 0);
+  if (!readings.length || end < start) return [];
+
+  const windows = [10, 60].map(minutes => ({ duration: minutes * minute, first: 0, total: 0, ready: false }));
   const times = new Set([start, end]);
   const interval = intervalMinutes * minute;
   for (let time = Math.ceil(start / interval) * interval; time < end; time += interval) {
@@ -11,26 +13,33 @@ export function movingAverages(rawRows, chartRows, start, end, intervalMinutes) 
   }
   for (const row of chartRows) times.add(+row.received_at);
 
-  // Mark outages even when they fall between two scheduled chart points.
-  for (let i = 1; i < readings.length; i++) {
-    const gap = readings[i - 1].time + staleMs + 1;
-    if (gap < readings[i].time) times.add(gap);
+  // Insert a break when a window expires between scheduled chart points.
+  for (let i = 0; i < readings.length; i++) {
+    const nextTime = readings[i + 1]?.time ?? end;
+    for (const { duration } of windows) {
+      const expiry = readings[i].time + duration;
+      if (expiry <= nextTime) times.add(expiry);
+    }
   }
 
-  const windows = [10, 60].map(minutes => ({ duration: minutes * minute, first: 0, total: 0 }));
   let seen = 0;
   return [...times].filter(time => time >= start && time <= end).sort((a, b) => a - b).map(time => {
     while (seen < readings.length && readings[seen].time <= time) {
-      for (const window of windows) window.total += readings[seen].speed;
+      const reading = readings[seen];
+      const gap = reading.time - (readings[seen - 1]?.time ?? -Infinity);
+      for (const window of windows) {
+        window.total += reading.speed;
+        // The second reading after a full-window outage starts the line again.
+        window.ready = gap < window.duration;
+      }
       seen++;
     }
-    const fresh = seen > 0 && time - readings[seen - 1].time <= staleMs;
     const [avg10, avg60] = windows.map(window => {
       while (window.first < seen && readings[window.first].time <= time - window.duration) {
         window.total -= readings[window.first++].speed;
       }
       const count = seen - window.first;
-      return fresh && count >= 2 ? window.total / count : null;
+      return window.ready && count > 0 ? window.total / count : null;
     });
     return { time, avg10, avg60 };
   });
