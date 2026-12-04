@@ -1,1 +1,65 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wind station</title><script src="/vendor/chart.umd.min.js" defer></script><script src="/app.js" defer></script><link rel="stylesheet" href="/style.css"></head><body><main><header><div><small>PERSONAL WEATHER STATION</small><h1>Wind monitor</h1></div><span id="status" role="status">Connecting…</span></header><section class="metrics"><article><small>WIND SPEED</small><div class="big"><span id="speed">—</span> <em>mph</em></div></article><article><small>GUST</small><div class="big"><span id="gust">—</span> <em>mph</em></div></article><article><small>DIRECTION · FROM</small><div class="big" id="direction">—</div></article></section><p id="updated">Waiting for first reading</p><section class="panel"><div class="heading"><div><h2>Wind history</h2><p>Wind speed and gusts · mph</p></div><div id="ranges" aria-label="Time range"><button data-hours="1" aria-pressed="false">1h</button><button data-hours="3" aria-pressed="true" class="active">3h</button><button data-hours="6" aria-pressed="false">6h</button><button data-hours="12" aria-pressed="false">12h</button><button data-hours="24" aria-pressed="false">24h</button><button data-hours="168" aria-pressed="false">7d</button></div></div><div class="chart"><canvas id="wind" aria-label="Wind speed and gust history" role="img"></canvas></div><p id="empty">Waiting for readings. Hover or tap a reading to inspect it.</p></section></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1420">
+  <title>Wind Station</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Wind Station</h1>
+      <div id="units" class="units" role="group" aria-label="Wind speed units">
+        <button type="button" data-unit="mph" aria-pressed="true">mph</button>
+        <button type="button" data-unit="kt" aria-pressed="false" aria-label="Knots">kt</button>
+      </div>
+    </header>
+
+    <section id="conditions" class="conditions" aria-label="Latest conditions" data-state="waiting">
+      <div class="freshness">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status" role="status">Connecting…</span>
+        <span id="reading-age"></span>
+      </div>
+      <div class="compass">
+        <div class="compass-face" aria-hidden="true">
+          <span class="cardinal north">N</span>
+          <span class="cardinal east">E</span>
+          <span class="cardinal south">S</span>
+          <span class="cardinal west">W</span>
+          <span id="bearing" class="bearing" hidden></span>
+        </div>
+        <div class="compass-values">
+          <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span data-speed-unit>mph</span></div>
+          <div class="gust">Gust <span id="gust">—</span> <span data-speed-unit>mph</span></div>
+        </div>
+      </div>
+      <p id="direction" class="direction">Direction unavailable</p>
+      <time id="updated" class="reading-time" hidden></time>
+    </section>
+
+    <section class="panel" aria-labelledby="history-title">
+      <div class="history-heading">
+        <h2 id="history-title">Wind history</h2>
+        <p id="range-status" role="status"></p>
+      </div>
+      <div id="ranges" class="ranges" role="group" aria-label="Time range">
+        <button type="button" data-hours="1" aria-pressed="false">1h</button>
+        <button type="button" data-hours="3" aria-pressed="true">3h</button>
+        <button type="button" data-hours="6" aria-pressed="false">6h</button>
+        <button type="button" data-hours="12" aria-pressed="false">12h</button>
+        <button type="button" data-hours="24" aria-pressed="false">24h</button>
+        <button type="button" data-hours="168" aria-pressed="false">7d</button>
+      </div>
+      <div id="chart-region" class="chart">
+        <canvas id="wind" aria-label="Wind speed and gust history" role="img"></canvas>
+      </div>
+      <p id="empty" class="chart-note">Waiting for readings.</p>
+    </section>
+  </main>
+</body>
+</html>

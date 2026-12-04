@@ -1,19 +1,150 @@
-const $=id=>document.getElementById(id); let hours=3,requestedHours=hours,latest=null,offset=0,failure=null,loading=false,loaded=false;
-const compass=d=>d==null?'—':['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(d/22.5)%16];
-const fmt=v=>v==null?'—':Number(v).toFixed(1);
-const clock=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});
-const chart=new Chart($('wind'),{type:'line',data:{datasets:[{label:'Wind speed',data:[],borderColor:'#52e0d0',backgroundColor:'#52e0d020',fill:true},{label:'Gust',data:[],borderColor:'#ffc47f',backgroundColor:'#ffc47f',fill:false}]},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'nearest',axis:'x',intersect:false},elements:{point:{radius:1,hoverRadius:6},line:{borderWidth:2,tension:0}},plugins:{legend:{labels:{color:'#c1d3e4',usePointStyle:true}},tooltip:{callbacks:{title:items=>clock(items[0].parsed.x)+(items[0].raw.samples!=null?" · 5-minute interval":""),label:item=>`${item.dataset.label}: ${fmt(item.parsed.y)} mph`,afterBody:items=>{const d=items[0].raw.direction;return items[0].raw.samples!=null?`${items[0].raw.samples} readings`:d==null?'':`Direction: ${compass(d)} (${d}°)`}}}},scales:{x:{type:'linear',ticks:{color:'#9db4ca',maxTicksLimit:7,callback:v=>hours===168?new Date(v).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric'}):new Date(v).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})},grid:{color:'#24394b'}},y:{beginAtZero:true,ticks:{color:'#9db4ca'},grid:{color:'#24394b'},title:{display:true,text:'mph',color:'#9db4ca'}}}}});
-function setStatus(message, state) {
-  $('status').textContent = message;
-  $('status').dataset.state = state;
+const $ = id => document.getElementById(id);
+const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const compass = degrees => directions[Math.round(degrees / 22.5) % directions.length];
+const formatSpeed = value => value == null ? '—' : value.toFixed(1);
+const clock = time => new Date(time).toLocaleString(undefined, {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit'
+});
+
+const unitStorageKey = 'wind-station-unit';
+let unit = 'mph';
+try {
+  if (localStorage.getItem(unitStorageKey) === 'kt') unit = 'kt';
+} catch {
+  // The dashboard still works when storage is blocked.
 }
-function age(){if(!latest){setStatus(failure ?? (loaded?'No readings yet':'Connecting…'), failure?'error':'waiting');return}const s=Math.max(0,Math.floor((Date.now()+offset-Date.parse(latest.received_at))/1000));const elapsed=s<60?`${s}s`:s<3600?`${Math.floor(s/60)}m ${s%60}s`:`${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`;$('updated').textContent=`Last reading ${clock(latest.received_at)} · ${elapsed} ago`;if (failure) setStatus(failure, 'error');
-else if (s >= 5 * 60) setStatus('Station stale', 'stale');
-else setStatus('Receiving data', 'live');}
+const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? 0.86897624 : 1);
+
+let hours = 3;
+let requestedHours = hours;
+let latest = null;
+let historyRows = [];
+let offset = 0;
+let failure = null;
+let loading = false;
+let loaded = false;
+
+const chart = new Chart($('wind'), {
+  type: 'line',
+  data: {
+    datasets: [
+      { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d020', fill: true },
+      { label: 'Gust', data: [], borderColor: '#ffc47f', backgroundColor: '#ffc47f' }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    elements: { point: { radius: 1, hoverRadius: 6 }, line: { borderWidth: 2, tension: 0 } },
+    plugins: {
+      legend: { labels: { color: '#c1d3e4', usePointStyle: true } },
+      tooltip: {
+        callbacks: {
+          title: ([item]) => clock(item.parsed.x) + (item.raw.samples != null ? ' · 5-minute interval' : ''),
+          label: item => `${item.dataset.label}: ${formatSpeed(item.parsed.y)} ${unit}`,
+          afterBody: ([item]) => {
+            const { direction, samples } = item.raw;
+            if (samples != null) return `${samples} readings`;
+            return direction == null ? '' : `From ${compass(direction)} · ${direction}°`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        type: 'linear',
+        ticks: {
+          color: '#aabed3',
+          maxTicksLimit: 5,
+          callback: value => hours === 168
+            ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric' })
+            : new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+        },
+        grid: { color: '#30465d' }
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: '#aabed3' },
+        grid: { color: '#30465d' },
+        title: { display: true, text: unit, color: '#aabed3' }
+      }
+    }
+  }
+});
+
+function updateUnits() {
+  document.querySelectorAll('#units button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.unit === unit));
+  });
+  document.querySelectorAll('[data-speed-unit]').forEach(label => { label.textContent = unit; });
+  $('speed').textContent = formatSpeed(displaySpeed(latest?.speed));
+  $('gust').textContent = formatSpeed(displaySpeed(latest?.gust));
+}
+
+function renderLatest() {
+  updateUnits();
+  const direction = latest?.direction;
+  const hasDirection = Number.isFinite(direction);
+  $('bearing').hidden = !hasDirection;
+  if (hasDirection) $('bearing').style.setProperty('--bearing', `${direction}deg`);
+  $('direction').textContent = hasDirection ? `From ${compass(direction)} · ${direction}°` : 'Direction unavailable';
+  $('updated').hidden = !latest;
+  if (latest) {
+    $('updated').dateTime = latest.received_at;
+    $('updated').textContent = clock(latest.received_at);
+  }
+}
+
+function renderChart() {
+  chart.data.datasets.forEach((dataset, index) => {
+    dataset.data = historyRows.map(row => ({
+      x: Date.parse(row.received_at),
+      y: displaySpeed(index ? row.gust : row.speed),
+      direction: row.direction,
+      samples: row.samples
+    }));
+  });
+  chart.options.scales.y.title.text = unit;
+  chart.update('none');
+}
+
+function setStatus(message, state, ageText = '') {
+  $('conditions').dataset.state = state;
+  // Change the live region only when the status changes.
+  if ($('status').textContent !== message) $('status').textContent = message;
+  $('reading-age').textContent = ageText;
+}
+
+function updateFreshness() {
+  if (!latest) {
+    setStatus(failure ?? (loaded ? 'No readings yet' : 'Connecting…'), failure ? 'error' : 'waiting');
+    return;
+  }
+
+  const seconds = Math.max(0, Math.floor((Date.now() + offset - Date.parse(latest.received_at)) / 1000));
+  const elapsed = seconds < 60 ? `${seconds}s`
+    : seconds < 3600 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+      : `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
+  if (failure) setStatus(failure, 'error', `· Last known ${elapsed} ago`);
+  else if (seconds >= 5 * 60) setStatus('Last known', 'stale', `· ${elapsed} ago`);
+  else setStatus('Updated', 'live', `${elapsed} ago`);
+}
+
+function updateRangeFeedback() {
+  const pending = loading && requestedHours !== hours;
+  const label = requestedHours === 168 ? '7d' : `${requestedHours}h`;
+  const message = pending ? `Loading ${label}…` : '';
+  if ($('range-status').textContent !== message) $('range-status').textContent = message;
+  $('chart-region').setAttribute('aria-busy', String(pending));
+}
+
 async function refresh() {
   if (loading) return;
   loading = true;
   const range = requestedHours;
+  updateRangeFeedback();
 
   try {
     const response = await fetch(`/api/wind?hours=${range}`, {
@@ -35,18 +166,9 @@ async function refresh() {
     latest = data.latest;
     failure = null;
     loaded = true;
-    $('speed').textContent = fmt(latest?.speed);
-    $('gust').textContent = fmt(latest?.gust);
-    $('direction').textContent = latest?.direction == null ? '—' : `${compass(latest.direction)} ${latest.direction}°`;
+    renderLatest();
 
-    chart.data.datasets.forEach((dataset, index) => {
-      dataset.data = data.rows.map(row => ({
-        x: Date.parse(row.received_at),
-        y: index ? row.gust : row.speed,
-        direction: row.direction,
-        samples: row.samples
-      }));
-    });
+    historyRows = data.rows;
     chart.data.datasets[0].label = data.bucketMinutes ? 'Average wind speed' : 'Wind speed';
     chart.data.datasets[1].label = data.bucketMinutes ? 'Peak gust' : 'Gust';
     const rangeStart = serverTime - range * 3600000;
@@ -55,34 +177,46 @@ async function refresh() {
     chart.options.scales.x.min = bucketMs ? Math.floor(rangeStart / bucketMs) * bucketMs : rangeStart;
     chart.options.scales.x.max = serverTime;
     hours = range;
-    chart.update('none');
+    renderChart();
 
     document.querySelectorAll('#ranges button').forEach(button => {
-      const selected = Number(button.dataset.hours) === hours;
-      button.classList.toggle('active', selected);
-      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-pressed', String(Number(button.dataset.hours) === hours));
     });
 
-    $('empty').textContent = 'No readings in this time range.';
-    if (data.rows.length) {
-      $('empty').textContent = data.bucketMinutes
-        ? '5-minute averages and peak gusts. Hover or tap to inspect an interval.'
-        : 'Hover or tap the graph to inspect individual readings.';
-    }
+    if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
+    else $('empty').textContent = data.bucketMinutes ? 'Average wind speed and peak gusts over five minutes.' : '';
   } catch {
     if (range === requestedHours) failure = 'Connection lost';
   } finally {
     loading = false;
-    age();
+    updateFreshness();
     if (range !== requestedHours) refresh();
+    else updateRangeFeedback();
   }
 }
 
+$('units').addEventListener('click', event => {
+  const nextUnit = event.target.closest('button')?.dataset.unit;
+  if (!nextUnit || nextUnit === unit) return;
+  unit = nextUnit;
+  try {
+    localStorage.setItem(unitStorageKey, unit);
+  } catch {
+    // Storage access is optional.
+  }
+  updateUnits();
+  renderChart();
+});
+
 $('ranges').addEventListener('click', event => {
-  if (!event.target.dataset.hours) return;
-  requestedHours = Number(event.target.dataset.hours);
+  const nextRange = event.target.closest('button')?.dataset.hours;
+  if (!nextRange) return;
+  requestedHours = Number(nextRange);
+  updateRangeFeedback();
   refresh();
 });
-setInterval(age, 1000);
+
+updateUnits();
+setInterval(updateFreshness, 1000);
 setInterval(refresh, 5000);
 refresh();

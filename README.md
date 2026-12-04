@@ -1,6 +1,6 @@
 # Wind Station
 
-A self-hosted dashboard for Ecowitt weather stations. It shows wind speed and gusts in mph, wind direction, and recent history. Built with Node.js 24, Express, PostgreSQL, and Chart.js.
+A self-hosted dashboard for Ecowitt weather stations. It shows wind speed and gusts in mph or knots, wind direction on a compass, and recent history. Built with Node.js 24, Express, PostgreSQL, and Chart.js.
 
 ## Configuration
 
