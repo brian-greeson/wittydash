@@ -187,6 +187,8 @@ function renderChart() {
 
 function setStatus(message, state, ageText = '') {
   $('conditions').dataset.state = state;
+  const speed = latest?.speed;
+  $('add-wind').hidden = state !== 'live' || !Number.isFinite(speed) || speed >= 10;
   // Change the live region only when the status changes.
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
@@ -297,6 +299,8 @@ async function refresh() {
     else updateRangeFeedback();
   }
 }
+
+$('add-wind').addEventListener('click', () => window.alert('Feature not yet implemented.'));
 
 $('units').addEventListener('click', event => {
   const nextUnit = event.target.closest('button')?.dataset.unit;

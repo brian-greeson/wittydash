@@ -13,9 +13,12 @@
   <main>
     <header class="page-header">
       <h1>Wind Station</h1>
-      <div id="units" class="units" role="group" aria-label="Wind speed units">
-        <button type="button" data-unit="mph" aria-pressed="true">mph</button>
-        <button type="button" data-unit="kt" aria-pressed="false" aria-label="Knots">kt</button>
+      <div class="header-actions">
+        <button type="button" id="add-wind" hidden>Add wind</button>
+        <div id="units" class="units" role="group" aria-label="Wind speed units">
+          <button type="button" data-unit="mph" aria-pressed="true">mph</button>
+          <button type="button" data-unit="kt" aria-pressed="false" aria-label="Knots">kt</button>
+        </div>
       </div>
     </header>
 
