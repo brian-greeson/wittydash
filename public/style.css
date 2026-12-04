@@ -46,6 +46,25 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .units button { min-width: 48px; padding: 0 8px; }
 
 .conditions { grid-area: conditions; padding-bottom: 16px; min-width: 0; text-align: center; }
+.conditions-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.session-controls, .ride-mode { display: flex; gap: 4px; }
+#session-chip { padding-inline: 9px; }
+#session-chip[data-ripping="true"] { color: var(--wind); border-color: var(--wind); }
+#session-info { width: 44px; padding: 0; background: transparent; border-color: transparent; }
+#session-info span {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
 .freshness {
   display: flex;
   justify-content: center;
@@ -130,7 +149,7 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .history-meta p { margin: 6px 0 0; font-size: 12px; line-height: 1.3; color: var(--secondary); }
 .history-meta p:empty { display: none; }
 #range-status { color: var(--gust); }
-.chart { position: relative; min-height: 0; min-width: 0; }
+.chart { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 .chart canvas { position: absolute; inset: 0; }
 
 .sr-only {
@@ -142,6 +161,44 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+dialog {
+  width: min(460px, calc(100% - 20px));
+  max-height: calc(100dvh - 20px);
+  margin: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: inherit;
+}
+dialog::backdrop { background: #030914b8; }
+.dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dialog-header h2 { margin: 0; font-size: 21px; }
+.dialog-header button { min-width: 44px; font-size: 22px; }
+.ride-mode button { flex: 1; }
+.session-stats, .session-definitions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.session-stats > div, .session-definitions > div { background: #17283b; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.session-stats dt, .session-definitions dt { font-size: 13px; }
+.session-stats dd { margin: 3px 0 0; color: var(--wind); font-size: 19px; font-weight: 750; font-variant-numeric: tabular-nums; }
+#boost-count, #gust-spread { color: var(--gust); }
+.session-definitions dd, .session-coverage { margin: 4px 0 0; color: var(--secondary); font-size: 12px; }
+.session-coverage { margin-bottom: 8px; }
+.zone-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 6px; }
+.zone-form label { display: block; color: var(--secondary); font-size: 12px; }
+.zone-form input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0b1420;
+  color: #edf6ff;
+  font: inherit;
+  font-size: 16px;
+}
+.zone-form button { padding-inline: 8px; }
 
 @media (orientation: portrait) and (min-width: 700px) {
   main { max-width: 1040px; gap: 14px; }
@@ -168,6 +225,12 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 }
 
 @media (max-height: 360px) and (orientation: landscape) {
-  .compass { margin-top: 14px; }
+  .compass { width: min(clamp(84px, 31dvh, 126px), calc(100% - 36px)); margin-top: 13px; }
+  .speed { font-size: clamp(25px, 9dvh, 36px); }
+  .gust { font-size: 13px; }
   .freshness { min-height: 26px; padding-block: 2px; }
+  dialog { width: min(580px, calc(100% - 20px)); padding: 8px; }
+  .session-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .session-definitions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .session-stats > div, .session-definitions > div { padding: 5px 8px; }
 }

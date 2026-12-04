@@ -68,7 +68,7 @@ async function queryWind(sql, params) {
 const app=express(); app.disable('x-powered-by');
 app.use((req, res, next) => {
   const path = req.path.toLowerCase().replace(/\/$/, '') || '/';
-  if (['/', '/index.html', '/app.js', '/style.css', '/favicon.ico'].includes(path) || path.startsWith('/vendor/')) {
+  if (['/', '/index.html', '/app.js', '/session.js', '/style.css', '/favicon.ico'].includes(path) || path.startsWith('/vendor/')) {
     return next();
   }
 

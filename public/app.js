@@ -1,3 +1,5 @@
+import { createSession, MPH_TO_KNOTS } from './session.js';
+
 const $ = id => document.getElementById(id);
 const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const compass = degrees => directions[Math.round(degrees / 22.5) % directions.length];
@@ -16,7 +18,7 @@ try {
 } catch {
   // The dashboard still works when storage is blocked.
 }
-const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? 0.86897624 : 1);
+const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? MPH_TO_KNOTS : 1);
 
 let activeRange = '0.5';
 let requestedRange = activeRange;
@@ -30,9 +32,48 @@ let offset = 0;
 let failure = null;
 let loading = false;
 let loaded = false;
+let sessionLoading = false;
+
+const session = createSession({
+  getUnit: () => unit,
+  onOpen: () => requestedRange === '0.5' ? refresh() : refreshSessionHistory(),
+  onZonesChange: () => chart.render()
+});
+
+const zoneGuides = {
+  id: 'wind-zone-guides',
+  beforeDatasetsDraw(plot) {
+    if (!historyRows.length) return;
+    const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = plot;
+    const { shred, boost } = session.zones();
+    const guides = [
+      { value: shred, label: 'Shred zone', color: '#87ddd3', side: 'left' },
+      { value: boost, label: 'Mega Boost', color: '#ffd199', side: 'right' }
+    ];
+    ctx.save();
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.setLineDash([4, 4]);
+    for (const { value, label, color, side } of guides) {
+      const level = y.getPixelForValue(displaySpeed(value));
+      if (level <= top || level >= bottom) continue;
+      ctx.strokeStyle = color + '80';
+      ctx.beginPath();
+      ctx.moveTo(left, level);
+      ctx.lineTo(right, level);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.textAlign = side;
+      const fitsAbove = level - top >= 16;
+      ctx.textBaseline = fitsAbove ? 'bottom' : 'top';
+      ctx.fillText(label, side === 'left' ? left + 4 : right - 4, level + (fitsAbove ? -3 : 3));
+    }
+    ctx.restore();
+  }
+};
 
 const chart = new Chart($('wind'), {
   type: 'line',
+  plugins: [zoneGuides],
   data: {
     datasets: [
       { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d0' },
@@ -123,6 +164,7 @@ function setStatus(message, state, ageText = '') {
   // Change the live region only when the status changes.
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
+  session.setReading(latest, state);
 }
 
 function updateFreshness() {
@@ -157,6 +199,28 @@ function updateRangeSelection() {
   moreRanges.dataset.selected = String(longRange);
 }
 
+async function loadWind(query) {
+  const response = await fetch(`/api/wind?${query}`, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(4500)
+  });
+  if (!response.ok) throw new Error();
+  return response.json();
+}
+
+async function refreshSessionHistory() {
+  if (!session.isOpen() || sessionLoading) return;
+  sessionLoading = true;
+  try {
+    const data = await loadWind('hours=0.5');
+    session.setHistory(data.storageAvailable === false ? null : data);
+  } catch {
+    session.setHistory(null);
+  } finally {
+    sessionLoading = false;
+  }
+}
+
 async function refresh() {
   if (loading) return;
   loading = true;
@@ -166,13 +230,9 @@ async function refresh() {
 
   try {
     const query = daylight ? 'range=daylight' : `hours=${range}`;
-    const response = await fetch(`/api/wind?${query}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(4500)
-    });
-    if (!response.ok) throw new Error();
-    const data = await response.json();
+    const data = await loadWind(query);
     if (range !== requestedRange) return;
+    if (range === '0.5') session.setHistory(data.storageAvailable === false ? null : data);
 
     if (data.daylightAvailable === false) {
       rangeNote = 'Daylight times unavailable';
@@ -214,12 +274,18 @@ async function refresh() {
     } else if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
     else $('empty').textContent = '';
   } catch {
-    if (range === requestedRange) failure = 'Connection lost';
+    if (range === requestedRange) {
+      failure = 'Connection lost';
+      if (range === '0.5') session.setHistory(null);
+    }
   } finally {
     loading = false;
     updateFreshness();
     if (range !== requestedRange) refresh();
-    else updateRangeFeedback();
+    else {
+      updateRangeFeedback();
+      if (range !== '0.5') refreshSessionHistory();
+    }
   }
 }
 
@@ -233,6 +299,7 @@ $('units').addEventListener('click', event => {
     // Storage access is optional.
   }
   updateUnits();
+  session.updateUnits();
   renderChart();
 });
 
