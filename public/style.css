@@ -71,11 +71,12 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 
 .wind-summary {
   --compass-size: clamp(104px, min(38vw, 28dvh), 172px);
-  --thrash-width: clamp(62px, 18vw, 92px);
+  --thrash-width: clamp(90px, 28vw, 142px);
+  --dial-gap: 22px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 22px;
+  gap: var(--dial-gap);
   padding-left: 18px;
   margin-top: 17px;
 }
@@ -83,7 +84,7 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   position: relative;
   display: grid;
   place-items: center;
-  width: min(var(--compass-size), calc(100% - var(--thrash-width) - 22px));
+  width: min(var(--compass-size), calc(100% - var(--thrash-width) - var(--dial-gap)));
   aspect-ratio: 1;
 }
 
@@ -117,15 +118,60 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .compass-values { position: relative; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .speed { color: var(--wind); font-size: clamp(29px, 10vw, 46px); font-weight: 750; letter-spacing: -.06em; line-height: 1; }
 .gust { color: var(--gust); font-size: 15px; font-weight: 650; }
-.thrash { flex: 0 0 var(--thrash-width); min-width: 0; margin: 0; }
-.thrash dt { color: var(--secondary); font-size: 12px; font-weight: 650; line-height: 1.15; }
-.thrash dd {
-  margin: 3px 0 0;
+.thrash {
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  flex: 0 0 var(--thrash-width);
+  min-width: 0;
+  aspect-ratio: 1;
+}
+.thrash-face { position: absolute; inset: 0; border: 1px solid #65839f; border-radius: 50%; }
+.thrash-face::before, .thrash-face::after { content: ""; position: absolute; border-radius: 50%; }
+.thrash-face::before {
+  inset: 4%;
+  background: conic-gradient(from -125deg, hsl(145 85% 68%), hsl(40 85% 68%) 125deg, hsl(0 85% 68%) 250deg, transparent 250deg);
+  mask: radial-gradient(farthest-side, transparent 91%, #000 92%);
+}
+.thrash-face::after {
+  inset: 7%;
+  background: repeating-conic-gradient(from -125.8deg, #d0e1f1 0deg 1.6deg, transparent 1.6deg 25deg);
+  mask-image: radial-gradient(farthest-side, transparent 89%, #000 90%),
+    conic-gradient(from -126deg, #000 252deg, transparent 252deg);
+  mask-composite: intersect;
+}
+.thrash-face:has([hidden])::before { filter: grayscale(1); opacity: .35; }
+#thrash-pointer { position: absolute; inset: 0; transform: rotate(var(--thrash-angle)); z-index: 1; }
+#thrash-pointer::before {
+  content: "";
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12%;
+  height: 13%;
+  background: var(--thrash-color);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.thrash-readout { position: relative; display: grid; justify-items: center; line-height: 1.1; margin: 0; width: 75%; }
+.thrash dt { color: var(--secondary); font-size: clamp(8px, 10cqi, 14px); font-weight: 650; white-space: nowrap; }
+.thrash dd { margin: 0; }
+#thrash-factor {
+  grid-row: 1;
   color: var(--thrash-color, var(--secondary));
-  font-size: clamp(19px, 5vw, 28px);
+  font-size: clamp(18px, 23cqi, 34px);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+}
+#thrash-factor.wide-value { font-size: clamp(12px, 13cqi, 20px); }
+.thrash .thrash-trend {
+  color: #d0e1f1;
+  font-size: clamp(8px, 9.5cqi, 13px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  margin-top: 4px;
 }
 
 .panel {
@@ -176,7 +222,12 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   .page-header { flex-wrap: wrap; }
   h1 { font-size: clamp(19px, 2.4vw, 30px); }
   .conditions { align-self: center; }
-  .wind-summary { --compass-size: clamp(96px, 39dvh, 238px); --thrash-width: clamp(62px, 8vw, 92px); }
+  .wind-summary {
+    --compass-size: clamp(96px, 39dvh, 238px);
+    --thrash-width: clamp(78px, 11vw, 116px);
+    --dial-gap: 18px;
+    padding-left: 14px;
+  }
   .speed { font-size: clamp(28px, 5vw, 52px); }
 }
 

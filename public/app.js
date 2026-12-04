@@ -27,6 +27,7 @@ let rangeNote = '';
 const rangeButtons = [...document.querySelectorAll('#ranges button')];
 const moreRanges = $('more-ranges');
 let latest = null;
+let thrashBaseline = null;
 let historyRows = [];
 let historyBucketMinutes = null;
 let historyAverages = [];
@@ -115,20 +116,50 @@ function updateUnits() {
   $('gust').textContent = formatSpeed(displaySpeed(latest?.gust));
 }
 
-function renderLatest() {
-  updateUnits();
-  const { speed, gust } = latest ?? {};
-  const factor = speed > 0 && Number.isFinite(gust) ? Math.max(0, 100 * (gust - speed) / speed) : null;
+function thrashFactor({ speed, gust } = {}) {
+  return speed > 0 && Number.isFinite(gust) ? Math.max(0, 100 * (gust - speed) / speed) : null;
+}
+
+function renderThrash(factor) {
   const thrash = $('thrash-factor');
+  const dial = thrash.closest('.thrash');
+  $('thrash-pointer').hidden = factor === null;
   thrash.textContent = factor === null ? '—' : `${Math.round(factor)}%`;
+  thrash.classList.toggle('wide-value', factor >= 1000);
   if (factor === null) {
-    thrash.style.removeProperty('--thrash-color');
+    dial.style.removeProperty('--thrash-color');
+    dial.style.removeProperty('--thrash-angle');
   } else {
     const intensity = Math.min(factor, 100);
     // Move continuously through green, amber, and red at 0%, 50%, and 100%.
     const hue = intensity <= 50 ? 145 - 2.1 * intensity : 0.8 * (100 - intensity);
-    thrash.style.setProperty('--thrash-color', `hsl(${hue} 85% 68%)`);
+    dial.style.setProperty('--thrash-color', `hsl(${hue} 85% 68%)`);
+    dial.style.setProperty('--thrash-angle', `${-125 + 2.5 * intensity}deg`);
   }
+}
+
+function renderThrashTrend(state) {
+  const factor = thrashFactor(latest ?? undefined);
+  const baseline = thrashFactor(thrashBaseline ?? undefined);
+  let text = '— · 10m';
+  let description = '10-minute change unavailable';
+  if (state === 'live' && factor !== null && baseline !== null) {
+    const change = factor - baseline;
+    const points = Math.round(Math.abs(change));
+    const direction = points === 0 ? '→' : change > 0 ? '↑' : '↓';
+    text = `${direction} ${points} ${points === 1 ? 'pt' : 'pts'} · 10m`;
+    description = points === 0 ? 'Steady over the last 10 minutes'
+      : `${change > 0 ? 'Up' : 'Down'} ${points} percentage ${points === 1 ? 'point' : 'points'} over the last 10 minutes`;
+  }
+  const trend = $('thrash-change');
+  const label = $('thrash-trend-label');
+  if (trend.textContent !== text) trend.textContent = text;
+  if (label.textContent !== description) label.textContent = description;
+}
+
+function renderLatest() {
+  updateUnits();
+  renderThrash(thrashFactor(latest ?? undefined));
   const direction = latest?.direction;
   const hasDirection = Number.isFinite(direction);
   $('bearing').hidden = !hasDirection;
@@ -159,6 +190,7 @@ function setStatus(message, state, ageText = '') {
   // Change the live region only when the status changes.
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
+  renderThrashTrend(state);
 }
 
 function updateFreshness() {
@@ -229,6 +261,7 @@ async function refresh() {
     const serverTime = Date.parse(data.serverTime);
     offset = serverTime - Date.now();
     latest = data.latest;
+    thrashBaseline = data.thrashBaseline;
     failure = null;
     loaded = true;
     renderLatest();

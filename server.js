@@ -151,7 +151,18 @@ app.get('/api/wind',async(req,res)=>{
           FROM wind_readings WHERE received_at BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1
         `, [start, end, bucketMinutes * 60])
       : await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at BETWEEN $1 AND $2 ORDER BY received_at,id', [start, end]);
-    const {rows: [latest = null]} = await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1');
+    const {rows: [current]} = await queryWind(`
+      SELECT latest.received_at, latest.speed, latest.gust, latest.direction,
+        (SELECT json_build_object('speed', prior.speed, 'gust', prior.gust)
+          FROM wind_readings AS prior
+          WHERE $1::boolean AND latest.speed > 0 AND latest.gust IS NOT NULL
+            AND prior.received_at BETWEEN latest.received_at - INTERVAL '12 minutes'
+              AND latest.received_at - INTERVAL '10 minutes'
+            AND prior.speed > 0 AND prior.gust IS NOT NULL
+          ORDER BY prior.received_at DESC, prior.id DESC LIMIT 1) AS thrash_baseline
+      FROM wind_readings AS latest ORDER BY latest.received_at DESC, latest.id DESC LIMIT 1
+    `, [chartView]);
+    const { thrash_baseline: thrashBaseline = null, ...latest } = current ?? {};
     let averages;
     if (chartView) {
       const averageEnd = Math.min(+end, +now);
@@ -162,8 +173,8 @@ app.get('/api/wind',async(req,res)=>{
       const interval = !bucketMinutes ? 1 : !daylight && hours === 168 ? 10 : Math.min(bucketMinutes, 5);
       averages = movingAverages(raw, rows, +start, averageEnd, interval);
     }
-    res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
-      ...(chartView ? { averages } : {}),
+    res.json({rows, latest: current ? latest : null, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
+      ...(chartView ? { averages, thrashBaseline } : {}),
       ...(daylightWindow ? { timeZone: daylightWindow.timeZone } : {})});
   } catch (err) {
     if (err.status !== 503) throw err;

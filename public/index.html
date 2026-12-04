@@ -39,10 +39,17 @@
             <div class="gust">Gust <span id="gust">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
           </div>
         </div>
-        <dl class="thrash">
-          <dt>Thrash Factor</dt>
-          <dd id="thrash-factor" title="How much stronger the gust is than the wind speed">—</dd>
-        </dl>
+        <div class="thrash">
+          <div class="thrash-face" aria-hidden="true"><span id="thrash-pointer" hidden></span></div>
+          <dl class="thrash-readout">
+            <dt>Thrash Factor</dt>
+            <dd id="thrash-factor" title="How much stronger the gust is than the wind speed">—</dd>
+            <dd class="thrash-trend">
+              <span id="thrash-change" aria-hidden="true">— · 10m</span>
+              <span id="thrash-trend-label" class="sr-only">10-minute change unavailable</span>
+            </dd>
+          </dl>
+        </div>
       </div>
       <span id="direction" class="sr-only">Direction unavailable</span>
     </section>
