@@ -300,7 +300,7 @@ async function refresh() {
   }
 }
 
-$('add-wind').addEventListener('click', () => window.alert('Feature not yet implemented.'));
+$('add-wind').addEventListener('click', () => window.alert('Tap not registered, please tap harder to add wind.'));
 
 $('units').addEventListener('click', event => {
   const nextUnit = event.target.closest('button')?.dataset.unit;
