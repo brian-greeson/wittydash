@@ -34,7 +34,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .units { display: flex; gap: 4px; }
 .units button { min-width: 48px; padding: 0 8px; }
 
-.conditions { margin: 16px 0; text-align: center; }
+.conditions { margin: 16px 0; padding-bottom: 18px; text-align: center; }
 .freshness {
   display: flex;
   justify-content: center;
@@ -64,7 +64,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   place-items: center;
   width: clamp(164px, 46vw, 192px);
   aspect-ratio: 1;
-  margin: 23px auto 20px;
+  margin: 23px auto 0;
 }
 
 .compass-face { position: absolute; inset: 0; border: 1px solid #65839f; border-radius: 50%; }
@@ -98,8 +98,6 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .speed { color: var(--wind); font-size: clamp(36px, 11vw, 46px); font-weight: 750; letter-spacing: -.06em; line-height: 1; }
 .speed [data-speed-unit] { font-size: 14px; letter-spacing: 0; }
 .gust { color: var(--gust); font-size: 15px; font-weight: 650; }
-.direction { margin: 0; font-size: 15px; font-weight: 650; }
-.reading-time { color: var(--secondary); font-size: 13px; }
 
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
 .history-heading { min-height: 29px; margin-bottom: 8px; flex-wrap: wrap; }

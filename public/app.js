@@ -18,7 +18,7 @@ try {
 }
 const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? 0.86897624 : 1);
 
-let activeRange = '3';
+let activeRange = '0.5';
 let requestedRange = activeRange;
 let chartTimeZone;
 let rangeNote = '';
@@ -96,11 +96,8 @@ function renderLatest() {
   $('bearing').hidden = !hasDirection;
   if (hasDirection) $('bearing').style.setProperty('--bearing', `${direction}deg`);
   $('direction').textContent = hasDirection ? `From ${compass(direction)} · ${direction}°` : 'Direction unavailable';
-  $('updated').hidden = !latest;
-  if (latest) {
-    $('updated').dateTime = latest.received_at;
-    $('updated').textContent = clock(latest.received_at);
-  }
+  if (latest) $('reading-age').dateTime = latest.received_at;
+  else $('reading-age').removeAttribute('datetime');
 }
 
 function renderChart() {

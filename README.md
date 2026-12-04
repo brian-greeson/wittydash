@@ -40,7 +40,7 @@ Run Wind Station as a long-running Node.js 24 web service with persistent Postgr
 
 Wind Station polls Ecowitt.net about every 30 seconds and stores each device timestamp once. It ingests the latest snapshot, so readings missed between polls are not backfilled. The dashboard refreshes every five seconds and marks the station stale when the latest observation is at least five minutes old.
 
-**30m**, **1h**, **3h**, and **24h** show individual observations. **Daylight** shows today's readings between sunrise and sunset in the station time zone. The **7d** view shows average speed and peak gust in five-minute buckets. Gaps in the chart indicate missing data.
+The dashboard opens on **30m**. **30m**, **1h**, **3h**, and **24h** show individual observations. **Daylight** shows today's readings between sunrise and sunset in the station time zone. The **7d** view shows average speed and peak gust in five-minute buckets. Gaps in the chart indicate missing data.
 
 `GET /api/wind?hours=3` returns the latest observation and history. Supported ranges in hours include `0.5` for 30 minutes. Use `GET /api/wind?range=daylight` for the sunrise and sunset window.
 

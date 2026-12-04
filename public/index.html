@@ -23,7 +23,7 @@
       <div class="freshness">
         <span class="status-dot" aria-hidden="true"></span>
         <span id="status" role="status">Connecting…</span>
-        <span id="reading-age"></span>
+        <time id="reading-age"></time>
       </div>
       <div class="compass">
         <div class="compass-face" aria-hidden="true">
@@ -38,8 +38,7 @@
           <div class="gust">Gust <span id="gust">—</span> <span data-speed-unit>mph</span></div>
         </div>
       </div>
-      <p id="direction" class="direction">Direction unavailable</p>
-      <time id="updated" class="reading-time" hidden></time>
+      <span id="direction" class="sr-only">Direction unavailable</span>
     </section>
 
     <section class="panel" aria-labelledby="history-title">
@@ -48,9 +47,9 @@
         <p id="range-status" role="status"></p>
       </div>
       <div id="ranges" class="ranges" role="group" aria-label="Time range">
-        <button type="button" data-range="0.5" aria-pressed="false" aria-label="30 minutes">30m</button>
+        <button type="button" data-range="0.5" aria-pressed="true" aria-label="30 minutes">30m</button>
         <button type="button" data-range="1" aria-pressed="false">1h</button>
-        <button type="button" data-range="3" aria-pressed="true">3h</button>
+        <button type="button" data-range="3" aria-pressed="false">3h</button>
         <button type="button" data-range="daylight" aria-pressed="false" aria-label="Daylight, sunrise to sunset">Daylight</button>
         <button type="button" data-range="24" aria-pressed="false">24h</button>
         <button type="button" data-range="168" aria-pressed="false">7d</button>
