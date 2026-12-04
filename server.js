@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
+import { startEcowittCloud } from './ecowitt-cloud.js';
 import { attachMqtt } from './mqtt.js';
 const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
 const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
@@ -95,12 +96,31 @@ function number(value, max) {
   return Number.isFinite(numeric) && numeric >= 0 && numeric <= max ? numeric : null;
 }
 
-async function saveWindReading(body) {
+let cloudSchemaReady;
+async function saveWindReading(body, cloudSample) {
   const speed = number(body.windspeedmph, 250);
   const gust = number(body.windgustmph, 250);
-  const direction = number(body.winddir, 360);
+  const degrees = number(body.winddir, 360);
+  const direction = degrees === 360 ? 0 : degrees;
   if (speed === null) throw Object.assign(new Error('Invalid windspeedmph'), { status: 400 });
-  await queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)', [speed, gust, direction === 360 ? 0 : direction]);
+  if (!cloudSample) {
+    return queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)', [speed, gust, direction]);
+  }
+
+  cloudSchemaReady ??= queryWind(`
+    ALTER TABLE wind_readings ADD COLUMN IF NOT EXISTS ecowitt_sample_id text;
+    CREATE UNIQUE INDEX IF NOT EXISTS wind_ecowitt_sample_idx
+      ON wind_readings(ecowitt_sample_id) WHERE ecowitt_sample_id IS NOT NULL;
+  `).catch(err => {
+    cloudSchemaReady = undefined;
+    throw err;
+  });
+  await cloudSchemaReady;
+  return queryWind(`
+    INSERT INTO wind_readings(speed, gust, direction, received_at, ecowitt_sample_id)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (ecowitt_sample_id) WHERE ecowitt_sample_id IS NOT NULL DO NOTHING
+  `, [speed, gust, direction, cloudSample.observedAt, cloudSample.id]);
 }
 
 app.post('/api/wind/:token',async(req,res)=>{
@@ -156,3 +176,4 @@ const server = app.listen(Number(PORT), '0.0.0.0');
 attachMqtt(server, saveWindReading).catch(err => {
   console.error('MQTT listener could not start', err.code ?? err.name);
 });
+startEcowittCloud(saveWindReading);

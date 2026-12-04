@@ -44,6 +44,20 @@ Replace `YOUR_TOKEN` with the exact runtime `INGEST_TOKEN`. HTTPS support depend
 
 [DigitalOcean documents automatic HTTP-to-HTTPS upgrades](https://docs.digitalocean.com/products/app-platform/details/limits/). During an HTTP test, any `3xx` means the original POST did not reach this app. A station would need to follow the redirect, negotiate TLS and resend the same POST body. Some redirects can turn a POST into a GET, so confirm delivery on the dashboard. For an HTTP-only station, configure a relay on the trusted station network that accepts the same path over HTTP and forwards the POST body and content type directly to the app's HTTPS endpoint. In the station settings use the relay's hostname and listening port in place of the app hostname and port. Plain HTTP exposes the token on that network.
 
+## Ecowitt.net cloud uploads
+
+Use the console's built-in **Ecowitt.net** upload and confirm the station shows readings in the Ecowitt app. In Ecowitt.net, generate an **Application Key** and an **API Key** in your account's **Private Center**. Add these variables to the Wind Station web service at **Run Time** in DigitalOcean:
+
+| Variable | Value |
+| --- | --- |
+| `ECOWITT_APP_KEY` | Ecowitt Application Key, encrypted |
+| `ECOWITT_API_KEY` | Ecowitt API Key, encrypted |
+| `ECOWITT_DEVICE_MAC` | The Wi-Fi console MAC shown on Ecowitt.net, with or without colons |
+
+The app checks Ecowitt.net approximately every 30 seconds and stores the latest wind observation when it sees a new device timestamp. The timestamp remains the observation time, so repeated API responses and older cloud readings do not make the dashboard appear fresh. Cloud polling only retrieves snapshots, so observations missed between checks are not backfilled. The first cloud observation adds a deduplication column and index, so the database role needs permission to alter `wind_readings`.
+
+After deploying, look for **Ecowitt cloud polling enabled** and **Ecowitt cloud wind reading saved** in Runtime Logs. To use cloud polling alone, disable Customized uploads on the console. The dashboard and `/up` remain available if Ecowitt.net has an outage.
+
 ## MQTT over secure WebSocket
 
 This optional listener runs in the same web service as the dashboard. DigitalOcean handles public TLS. Set these **Run Time** variables on the web service:
@@ -74,4 +88,4 @@ curl -sS -w '\nHTTP %{http_code}\n' "$WIND_ORIGIN/api/wind/$INGEST_TOKEN" \
 
 Expect `OK` and HTTP 200. For the deployed redirect check, repeat with an `http://` origin and leave redirect following disabled. Test uploads are retained as real observations. Confirm a physical station by checking that the last received timestamp advances after its next upload.
 
-The dashboard polls every five seconds and updates the elapsed time every second. It marks readings stale after 60 seconds, so an upload interval of 60 seconds or more can show stale between uploads. Timestamps are assigned on receipt and displayed in the browser's local timezone. The 1h, 3h, 6h, 12h and 24h ranges plot individual readings. The 7d range shows the average speed and maximum gust for each five-minute bucket. Hover or touch the chart to inspect the values and sample count for each bucket. The headline metrics always show the latest individual observation.
+The dashboard polls every five seconds and updates the elapsed time every second. It marks readings stale after 60 seconds, so an upload interval of 60 seconds or more can show stale between uploads. HTTP and MQTT readings use the time of receipt. Cloud readings use the Ecowitt observation timestamp. All timestamps are displayed in the browser's local timezone. The 1h, 3h, 6h, 12h and 24h ranges plot individual readings. The 7d range shows the average speed and maximum gust for each five-minute bucket. Hover or touch the chart to inspect the values and sample count for each bucket. The headline metrics always show the latest individual observation.
