@@ -48,12 +48,12 @@
         <p id="range-status" role="status"></p>
       </div>
       <div id="ranges" class="ranges" role="group" aria-label="Time range">
-        <button type="button" data-hours="1" aria-pressed="false">1h</button>
-        <button type="button" data-hours="3" aria-pressed="true">3h</button>
-        <button type="button" data-hours="6" aria-pressed="false">6h</button>
-        <button type="button" data-hours="12" aria-pressed="false">12h</button>
-        <button type="button" data-hours="24" aria-pressed="false">24h</button>
-        <button type="button" data-hours="168" aria-pressed="false">7d</button>
+        <button type="button" data-range="0.5" aria-pressed="false" aria-label="30 minutes">30m</button>
+        <button type="button" data-range="1" aria-pressed="false">1h</button>
+        <button type="button" data-range="3" aria-pressed="true">3h</button>
+        <button type="button" data-range="daylight" aria-pressed="false" aria-label="Daylight, sunrise to sunset">Daylight</button>
+        <button type="button" data-range="24" aria-pressed="false">24h</button>
+        <button type="button" data-range="168" aria-pressed="false">7d</button>
       </div>
       <div id="chart-region" class="chart">
         <canvas id="wind" aria-label="Wind speed and gust history" role="img"></canvas>

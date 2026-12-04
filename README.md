@@ -12,6 +12,8 @@ Use the console's built-in Ecowitt.net upload service. Create both API keys in t
 | `ECOWITT_APP_KEY` | Ecowitt Application Key |
 | `ECOWITT_API_KEY` | Ecowitt API Key |
 | `ECOWITT_DEVICE_MAC` | Console MAC address, with or without colons |
+| `STATION_LATITUDE`, `STATION_LONGITUDE` | Optional coordinates for Daylight. Defaults to the station coordinates from Ecowitt. |
+| `STATION_TIMEZONE` | Optional IANA time zone for Daylight. Defaults to the Ecowitt station time zone, with `America/Cayman` as a fallback. |
 | `PG_CA_CERT` | Optional PEM certificate for a database that uses a private CA |
 | `PORT` | HTTP listen port, default `8080` |
 
@@ -38,9 +40,9 @@ Run Wind Station as a long-running Node.js 24 web service with persistent Postgr
 
 Wind Station polls Ecowitt.net about every 30 seconds and stores each device timestamp once. It ingests the latest snapshot, so readings missed between polls are not backfilled. The dashboard refreshes every five seconds and marks the station stale when the latest observation is at least five minutes old.
 
-History ranges from **1h** to **24h** show individual observations. The **7d** view shows average speed and peak gust in five-minute buckets. Gaps in the chart indicate missing data.
+**30m**, **1h**, **3h**, and **24h** show individual observations. **Daylight** shows today's readings between sunrise and sunset in the station time zone. The **7d** view shows average speed and peak gust in five-minute buckets. Gaps in the chart indicate missing data.
 
-`GET /api/wind?hours=3` returns the latest observation and history. Supported ranges in hours are `1`, `3`, `6`, `12`, `24`, and `168`.
+`GET /api/wind?hours=3` returns the latest observation and history. Supported ranges in hours include `0.5` for 30 minutes. Use `GET /api/wind?range=daylight` for the sunrise and sunset window.
 
 ## Troubleshooting
 

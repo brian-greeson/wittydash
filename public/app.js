@@ -2,8 +2,11 @@ const $ = id => document.getElementById(id);
 const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const compass = degrees => directions[Math.round(degrees / 22.5) % directions.length];
 const formatSpeed = value => value == null ? '—' : value.toFixed(1);
-const clock = time => new Date(time).toLocaleString(undefined, {
-  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit'
+const clock = (time, timeZone) => new Date(time).toLocaleString(undefined, {
+  timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit'
+});
+const shortTime = (time, timeZone) => new Date(time).toLocaleTimeString(undefined, {
+  timeZone, hour: 'numeric', minute: '2-digit'
 });
 
 const unitStorageKey = 'wind-station-unit';
@@ -15,8 +18,11 @@ try {
 }
 const displaySpeed = mph => mph == null ? null : mph * (unit === 'kt' ? 0.86897624 : 1);
 
-let hours = 3;
-let requestedHours = hours;
+let activeRange = '3';
+let requestedRange = activeRange;
+let chartTimeZone;
+let rangeNote = '';
+const rangeButtons = [...document.querySelectorAll('#ranges button')];
 let latest = null;
 let historyRows = [];
 let offset = 0;
@@ -42,7 +48,7 @@ const chart = new Chart($('wind'), {
       legend: { labels: { color: '#c1d3e4', usePointStyle: true } },
       tooltip: {
         callbacks: {
-          title: ([item]) => clock(item.parsed.x) + (item.raw.samples != null ? ' · 5-minute interval' : ''),
+          title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.samples != null ? ' · 5-minute interval' : ''),
           label: item => `${item.dataset.label}: ${formatSpeed(item.parsed.y)} ${unit}`,
           afterBody: ([item]) => {
             const { direction, samples } = item.raw;
@@ -58,9 +64,9 @@ const chart = new Chart($('wind'), {
         ticks: {
           color: '#aabed3',
           maxTicksLimit: 5,
-          callback: value => hours === 168
+          callback: value => activeRange === '168'
             ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric' })
-            : new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+            : shortTime(value, chartTimeZone)
         },
         grid: { color: '#30465d' }
       },
@@ -133,9 +139,9 @@ function updateFreshness() {
 }
 
 function updateRangeFeedback() {
-  const pending = loading && requestedHours !== hours;
-  const label = requestedHours === 168 ? '7d' : `${requestedHours}h`;
-  const message = pending ? `Loading ${label}…` : '';
+  const pending = loading && requestedRange !== activeRange;
+  const label = rangeButtons.find(button => button.dataset.range === requestedRange).textContent;
+  const message = pending && !rangeNote ? `Loading ${label}…` : rangeNote;
   if ($('range-status').textContent !== message) $('range-status').textContent = message;
   $('chart-region').setAttribute('aria-busy', String(pending));
 }
@@ -143,17 +149,25 @@ function updateRangeFeedback() {
 async function refresh() {
   if (loading) return;
   loading = true;
-  const range = requestedHours;
+  const range = requestedRange;
+  const daylight = range === 'daylight';
   updateRangeFeedback();
 
   try {
-    const response = await fetch(`/api/wind?hours=${range}`, {
+    const query = daylight ? 'range=daylight' : `hours=${range}`;
+    const response = await fetch(`/api/wind?${query}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(4500)
     });
     if (!response.ok) throw new Error();
     const data = await response.json();
-    if (range !== requestedHours) return;
+    if (range !== requestedRange) return;
+
+    if (data.daylightAvailable === false) {
+      rangeNote = 'Daylight times unavailable';
+      return;
+    }
+    rangeNote = '';
 
     if (data.storageAvailable === false) {
       failure = 'Wind data unavailable';
@@ -171,26 +185,31 @@ async function refresh() {
     historyRows = data.rows;
     chart.data.datasets[0].label = data.bucketMinutes ? 'Average wind speed' : 'Wind speed';
     chart.data.datasets[1].label = data.bucketMinutes ? 'Peak gust' : 'Gust';
-    const rangeStart = serverTime - range * 3600000;
+    const rangeStart = Date.parse(data.rangeStart);
+    const rangeEnd = Date.parse(data.rangeEnd);
     const bucketMs = data.bucketMinutes * 60000;
     chart.options.spanGaps = bucketMs || 2 * 60000;
     chart.options.scales.x.min = bucketMs ? Math.floor(rangeStart / bucketMs) * bucketMs : rangeStart;
-    chart.options.scales.x.max = serverTime;
-    hours = range;
+    chart.options.scales.x.max = rangeEnd;
+    activeRange = range;
+    chartTimeZone = data.timeZone;
     renderChart();
 
-    document.querySelectorAll('#ranges button').forEach(button => {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.hours) === hours));
+    rangeButtons.forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.range === activeRange));
     });
 
-    if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
+    if (daylight) {
+      const times = `Sunrise ${shortTime(rangeStart, chartTimeZone)} · Sunset ${shortTime(rangeEnd, chartTimeZone)} (station time)`;
+      $('empty').textContent = historyRows.length ? times : `No daylight readings yet. ${times}`;
+    } else if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
     else $('empty').textContent = data.bucketMinutes ? 'Average wind speed and peak gusts over five minutes.' : '';
   } catch {
-    if (range === requestedHours) failure = 'Connection lost';
+    if (range === requestedRange) failure = 'Connection lost';
   } finally {
     loading = false;
     updateFreshness();
-    if (range !== requestedHours) refresh();
+    if (range !== requestedRange) refresh();
     else updateRangeFeedback();
   }
 }
@@ -209,9 +228,10 @@ $('units').addEventListener('click', event => {
 });
 
 $('ranges').addEventListener('click', event => {
-  const nextRange = event.target.closest('button')?.dataset.hours;
+  const nextRange = event.target.closest('button')?.dataset.range;
   if (!nextRange) return;
-  requestedHours = Number(nextRange);
+  requestedRange = nextRange;
+  rangeNote = '';
   updateRangeFeedback();
   refresh();
 });

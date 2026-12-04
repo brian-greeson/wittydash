@@ -3,6 +3,7 @@ import pg from 'pg';
 import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
+import { stationDaylight } from './daylight.js';
 import { startEcowittCloud } from './ecowitt-cloud.js';
 const {DATABASE_URL, PORT=8080, PG_CA_CERT}=process.env;
 if (!DATABASE_URL?.trim()) {
@@ -120,19 +121,29 @@ async function saveWindReading(body, { id, observedAt }) {
 }
 
 app.get('/api/wind',async(req,res)=>{
+  const daylight = req.query.range === 'daylight';
   const hours = Number(req.query.hours ?? 3);
-  if (![1, 3, 6, 12, 24, 168].includes(hours)) {
+  if ((req.query.range !== undefined && !daylight) ||
+      (!daylight && ![0.5, 1, 3, 6, 12, 24, 168].includes(hours))) {
     res.locals.requestError = 'Unsupported history range';
     return res.sendStatus(400);
   }
-  const bucketMinutes = hours === 168 ? 5 : null;
+  const bucketMinutes = !daylight && hours === 168 ? 5 : null;
   res.set('Cache-Control', 'no-store');
+  const now = new Date();
+  const daylightWindow = daylight ? await stationDaylight(now) : null;
+  if (daylight && !daylightWindow) {
+    return res.json({ rows: [], latest: null, bucketMinutes, serverTime: now.toISOString(), daylightAvailable: false });
+  }
+  const start = daylightWindow?.start ?? new Date(now.getTime() - hours * 3600000);
+  const end = daylightWindow?.end ?? now;
   try {
     const {rows} = bucketMinutes
-      ? await queryWind(`SELECT to_timestamp(floor(extract(epoch from received_at)/300)*300) AS received_at, avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples FROM wind_readings WHERE received_at >= now()-$1*interval '1 hour' GROUP BY 1 ORDER BY 1`, [hours])
-      : await queryWind("SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at >= now()-$1*interval '1 hour' ORDER BY received_at,id", [hours]);
+      ? await queryWind(`SELECT to_timestamp(floor(extract(epoch from received_at)/300)*300) AS received_at, avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples FROM wind_readings WHERE received_at BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1`, [start, end])
+      : await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at BETWEEN $1 AND $2 ORDER BY received_at,id', [start, end]);
     const {rows: [latest = null]} = await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1');
-    res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString()});
+    res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
+      ...(daylightWindow ? { timeZone: daylightWindow.timeZone } : {})});
   } catch (err) {
     if (err.status !== 503) throw err;
     res.locals.requestError = err.message;
