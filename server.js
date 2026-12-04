@@ -5,6 +5,7 @@ import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
 import { stationDaylight } from './daylight.js';
 import { startEcowittCloud } from './ecowitt-cloud.js';
+import { movingAverages } from './wind-averages.js';
 const {DATABASE_URL, PORT=8080, PG_CA_CERT}=process.env;
 if (!DATABASE_URL?.trim()) {
   console.warn('Missing runtime environment variable: DATABASE_URL');
@@ -130,7 +131,8 @@ app.get('/api/wind',async(req,res)=>{
     res.locals.requestError = 'Unsupported history range';
     return res.sendStatus(400);
   }
-  const bucketMinutes = req.query.view === 'chart'
+  const chartView = req.query.view === 'chart';
+  const bucketMinutes = chartView
     ? (daylight ? 10 : chartBucketMinutes.get(hours) ?? null)
     : (!daylight && hours === 168 ? 5 : null);
   res.set('Cache-Control', 'no-store');
@@ -150,7 +152,18 @@ app.get('/api/wind',async(req,res)=>{
         `, [start, end, bucketMinutes * 60])
       : await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at BETWEEN $1 AND $2 ORDER BY received_at,id', [start, end]);
     const {rows: [latest = null]} = await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1');
+    let averages;
+    if (chartView) {
+      const averageEnd = Math.min(+end, +now);
+      const { rows: raw } = await queryWind(`
+        SELECT received_at, speed FROM wind_readings
+        WHERE received_at BETWEEN $1 AND $2 ORDER BY received_at, id
+      `, [new Date(+start - 3_600_000), new Date(averageEnd)]);
+      const interval = !bucketMinutes ? 1 : !daylight && hours === 168 ? 10 : Math.min(bucketMinutes, 5);
+      averages = movingAverages(raw, rows, +start, averageEnd, interval);
+    }
     res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
+      ...(chartView ? { averages } : {}),
       ...(daylightWindow ? { timeZone: daylightWindow.timeZone } : {})});
   } catch (err) {
     if (err.status !== 503) throw err;

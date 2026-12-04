@@ -29,6 +29,7 @@ const moreRanges = $('more-ranges');
 let latest = null;
 let historyRows = [];
 let historyBucketMinutes = null;
+let historyAverages = [];
 let offset = 0;
 let failure = null;
 let loading = false;
@@ -87,8 +88,12 @@ const chart = new Chart($('wind'), {
         order: 1
       },
       {
-        label: 'Wind trend', data: [], borderColor: '#dce7fb', borderDash: [6, 4],
-        pointRadius: 0, pointHoverRadius: 0, spanGaps: true
+        label: '10m avg', data: [], borderColor: '#7ddcff', borderDash: [4, 3],
+        pointRadius: 0, spanGaps: false
+      },
+      {
+        label: '60m avg', data: [], borderColor: '#d1adff', borderDash: [8, 4],
+        pointRadius: 0, spanGaps: false
       }
     ]
   },
@@ -102,12 +107,11 @@ const chart = new Chart($('wind'), {
       legend: {
         labels: {
           color: '#c1d3e4', usePointStyle: true, pointStyle: 'line',
-          filter: (item, data) => item.datasetIndex !== 2 || data.datasets[2].data.length > 0,
           sort: (first, second) => first.datasetIndex - second.datasetIndex
         }
       },
       tooltip: {
-        filter: item => item.datasetIndex !== 2,
+        itemSort: (first, second) => first.datasetIndex - second.datasetIndex,
         callbacks: {
           title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.bucketMinutes ? ` · ${item.raw.bucketMinutes}-min bucket` : ''),
           label: item => `${item.dataset.label}: ${formatSpeed(item.parsed.y)} ${unit}`,
@@ -160,30 +164,8 @@ function renderLatest() {
   else $('reading-age').removeAttribute('datetime');
 }
 
-function fitWindTrend(points) {
-  const readings = points.filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y));
-  if (new Set(readings.map(({ x }) => x)).size < 3) return [];
-
-  // Normalize elapsed time before fitting so uneven sampling uses actual timestamps.
-  const start = readings[0].x;
-  const end = readings.at(-1).x;
-  const duration = end - start;
-  const meanTime = readings.reduce((sum, { x }) => sum + (x - start) / duration, 0) / readings.length;
-  const meanSpeed = readings.reduce((sum, { y }) => sum + y, 0) / readings.length;
-  let covariance = 0;
-  let variance = 0;
-  for (const { x, y } of readings) {
-    const timeDelta = (x - start) / duration - meanTime;
-    covariance += timeDelta * (y - meanSpeed);
-    variance += timeDelta ** 2;
-  }
-  const change = covariance / variance;
-  const firstSpeed = meanSpeed - change * meanTime;
-  return [{ x: start, y: firstSpeed }, { x: end, y: firstSpeed + change }];
-}
-
 function renderChart() {
-  const [wind, gust, trend] = chart.data.datasets;
+  const [wind, gust, average10, average60] = chart.data.datasets;
   [wind, gust].forEach((dataset, index) => {
     dataset.data = historyRows.map(row => ({
       x: Date.parse(row.received_at),
@@ -193,14 +175,8 @@ function renderChart() {
       bucketMinutes: historyBucketMinutes
     }));
   });
-  trend.data = fitWindTrend(wind.data);
-  const change = trend.data.length ? trend.data[1].y - trend.data[0].y : 0;
-  const deadband = displaySpeed(0.5);
-  const direction = change >= deadband ? 'rising' : change <= -deadband ? 'falling' : 'steady';
-  trend.label = `Trend ${direction}`;
-  $('wind').setAttribute('aria-label', trend.data.length
-    ? `Wind speed and gust history. Wind trend ${direction}.`
-    : 'Wind speed and gust history');
+  average10.data = historyAverages.map(({ time, avg10 }) => ({ x: time, y: displaySpeed(avg10) }));
+  average60.data = historyAverages.map(({ time, avg60 }) => ({ x: time, y: displaySpeed(avg60) }));
   chart.update('none');
 }
 
@@ -300,6 +276,7 @@ async function refresh() {
 
     historyRows = data.rows;
     historyBucketMinutes = data.bucketMinutes;
+    historyAverages = data.averages ?? [];
     chart.data.datasets[0].label = data.bucketMinutes ? 'Avg wind' : 'Wind speed';
     chart.data.datasets[1].label = data.bucketMinutes ? 'Peak gust' : 'Gust';
     const rangeStart = Date.parse(data.rangeStart);

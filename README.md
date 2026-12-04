@@ -40,9 +40,9 @@ Run Wind Station as a long-running Node.js 24 web service with persistent Postgr
 
 Wind Station polls Ecowitt.net about every 30 seconds and stores each device timestamp once. It ingests the latest snapshot, so readings missed between polls are not backfilled. The dashboard refreshes every five seconds and marks the station stale when the latest observation is at least five minutes old.
 
-The dashboard opens on **30m**. **30m** and **1h** show individual observations. **3h**, **Daylight**, **24h**, and **7d** show average speed and peak gust in 2-minute, 10-minute, 15-minute, and hourly buckets, respectively. **Daylight** spans sunrise to sunset in the station time zone. The dashed wind trend shows the overall direction of wind speed across the observations in view. Gaps in the measured lines indicate missing data.
+The dashboard opens on **30m**. **30m** and **1h** show individual observations. **3h**, **Daylight**, **24h**, and **7d** show average speed and peak gust in 2-minute, 10-minute, 15-minute, and hourly buckets, respectively. **Daylight** spans sunrise to sunset in the station time zone. The blue **10m avg** and violet **60m avg** lines show moving averages of wind speed on every range. They use individual observations from each trailing window, including readings from before the visible range when available. A line breaks when its window has fewer than two readings or the latest reading is over five minutes old at that point.
 
-`GET /api/wind?hours=3` returns the latest observation and history. Supported ranges in hours include `0.5` for 30 minutes. Use `GET /api/wind?range=daylight` for the sunrise and sunset window. The API returns individual observations by default, with five-minute buckets for the seven-day range. Add `view=chart` to use the dashboard's bucket sizes.
+`GET /api/wind?hours=3` returns the latest observation and history. Supported ranges in hours include `0.5` for 30 minutes. Use `GET /api/wind?range=daylight` for the sunrise and sunset window. The API returns individual observations by default, with five-minute buckets for the seven-day range. Add `view=chart` for the dashboard's bucket sizes and moving averages.
 
 ## Troubleshooting
 
