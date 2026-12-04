@@ -28,6 +28,7 @@ const rangeButtons = [...document.querySelectorAll('#ranges button')];
 const moreRanges = $('more-ranges');
 let latest = null;
 let historyRows = [];
+let historyBucketMinutes = null;
 let offset = 0;
 let failure = null;
 let loading = false;
@@ -76,13 +77,18 @@ const chart = new Chart($('wind'), {
   plugins: [zoneGuides],
   data: {
     datasets: [
-      { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d0' },
+      { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d0', order: 1 },
       {
         label: 'Gust',
         data: [],
         borderColor: '#ffc47f',
         backgroundColor: '#ffc47f',
-        fill: { target: 0, above: '#ffc47f26', below: 'transparent' }
+        fill: { target: 0, above: '#ffc47f26', below: 'transparent' },
+        order: 1
+      },
+      {
+        label: 'Wind trend', data: [], borderColor: '#dce7fb', borderDash: [6, 4],
+        pointRadius: 0, pointHoverRadius: 0, spanGaps: true
       }
     ]
   },
@@ -93,10 +99,17 @@ const chart = new Chart($('wind'), {
     interaction: { mode: 'nearest', axis: 'x', intersect: false },
     elements: { point: { radius: 1, hoverRadius: 6 }, line: { borderWidth: 2, tension: 0 } },
     plugins: {
-      legend: { labels: { color: '#c1d3e4', usePointStyle: true, pointStyle: 'line' } },
+      legend: {
+        labels: {
+          color: '#c1d3e4', usePointStyle: true, pointStyle: 'line',
+          filter: (item, data) => item.datasetIndex !== 2 || data.datasets[2].data.length > 0,
+          sort: (first, second) => first.datasetIndex - second.datasetIndex
+        }
+      },
       tooltip: {
+        filter: item => item.datasetIndex !== 2,
         callbacks: {
-          title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.samples != null ? ' · 5-minute interval' : ''),
+          title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.bucketMinutes ? ` · ${item.raw.bucketMinutes}-min bucket` : ''),
           label: item => `${item.dataset.label}: ${formatSpeed(item.parsed.y)} ${unit}`,
           afterBody: ([item]) => {
             const { direction, samples } = item.raw;
@@ -119,7 +132,7 @@ const chart = new Chart($('wind'), {
         grid: { color: '#30465d' }
       },
       y: {
-        beginAtZero: true,
+        min: 0,
         ticks: { color: '#aabed3' },
         grid: { color: '#30465d' }
       }
@@ -147,15 +160,48 @@ function renderLatest() {
   else $('reading-age').removeAttribute('datetime');
 }
 
+function fitWindTrend(points) {
+  const readings = points.filter(({ x, y }) => Number.isFinite(x) && Number.isFinite(y));
+  if (new Set(readings.map(({ x }) => x)).size < 3) return [];
+
+  // Normalize elapsed time before fitting so uneven sampling uses actual timestamps.
+  const start = readings[0].x;
+  const end = readings.at(-1).x;
+  const duration = end - start;
+  const meanTime = readings.reduce((sum, { x }) => sum + (x - start) / duration, 0) / readings.length;
+  const meanSpeed = readings.reduce((sum, { y }) => sum + y, 0) / readings.length;
+  let covariance = 0;
+  let variance = 0;
+  for (const { x, y } of readings) {
+    const timeDelta = (x - start) / duration - meanTime;
+    covariance += timeDelta * (y - meanSpeed);
+    variance += timeDelta ** 2;
+  }
+  const change = covariance / variance;
+  const firstSpeed = meanSpeed - change * meanTime;
+  return [{ x: start, y: firstSpeed }, { x: end, y: firstSpeed + change }];
+}
+
 function renderChart() {
-  chart.data.datasets.forEach((dataset, index) => {
+  const [wind, gust, trend] = chart.data.datasets;
+  [wind, gust].forEach((dataset, index) => {
     dataset.data = historyRows.map(row => ({
       x: Date.parse(row.received_at),
       y: displaySpeed(index ? row.gust : row.speed),
       direction: row.direction,
-      samples: row.samples
+      samples: row.samples,
+      bucketMinutes: historyBucketMinutes
     }));
   });
+  trend.data = fitWindTrend(wind.data);
+  const change = trend.data.length ? trend.data[1].y - trend.data[0].y : 0;
+  const deadband = displaySpeed(0.5);
+  const direction = change >= deadband ? 'rising' : change <= -deadband ? 'falling' : 'steady';
+  const arrows = { rising: '↗', falling: '↘', steady: '→' };
+  trend.label = `Wind trend ${arrows[direction]}`;
+  $('wind').setAttribute('aria-label', trend.data.length
+    ? `Wind speed and gust history. Wind trend ${direction}.`
+    : 'Wind speed and gust history');
   chart.update('none');
 }
 
@@ -230,7 +276,7 @@ async function refresh() {
 
   try {
     const query = daylight ? 'range=daylight' : `hours=${range}`;
-    const data = await loadWind(query);
+    const data = await loadWind(`${query}&view=chart`);
     if (range !== requestedRange) return;
     if (range === '0.5') session.setHistory(data.storageAvailable === false ? null : data);
 
@@ -254,7 +300,8 @@ async function refresh() {
     renderLatest();
 
     historyRows = data.rows;
-    chart.data.datasets[0].label = data.bucketMinutes ? 'Average wind speed' : 'Wind speed';
+    historyBucketMinutes = data.bucketMinutes;
+    chart.data.datasets[0].label = data.bucketMinutes ? 'Avg wind' : 'Wind speed';
     chart.data.datasets[1].label = data.bucketMinutes ? 'Peak gust' : 'Gust';
     const rangeStart = Date.parse(data.rangeStart);
     const rangeEnd = Date.parse(data.rangeEnd);

@@ -96,6 +96,8 @@ function number(value, max) {
   return Number.isFinite(numeric) && numeric >= 0 && numeric <= max ? numeric : null;
 }
 
+const chartBucketMinutes = new Map([[3, 2], [6, 5], [12, 10], [24, 15], [168, 60]]);
+
 let cloudSchemaReady;
 async function saveWindReading(body, { id, observedAt }) {
   const speed = number(body.windspeedmph, 250);
@@ -128,7 +130,9 @@ app.get('/api/wind',async(req,res)=>{
     res.locals.requestError = 'Unsupported history range';
     return res.sendStatus(400);
   }
-  const bucketMinutes = !daylight && hours === 168 ? 5 : null;
+  const bucketMinutes = req.query.view === 'chart'
+    ? (daylight ? 10 : chartBucketMinutes.get(hours) ?? null)
+    : (!daylight && hours === 168 ? 5 : null);
   res.set('Cache-Control', 'no-store');
   const now = new Date();
   const daylightWindow = daylight ? await stationDaylight(now) : null;
@@ -139,7 +143,11 @@ app.get('/api/wind',async(req,res)=>{
   const end = daylightWindow?.end ?? now;
   try {
     const {rows} = bucketMinutes
-      ? await queryWind(`SELECT to_timestamp(floor(extract(epoch from received_at)/300)*300) AS received_at, avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples FROM wind_readings WHERE received_at BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1`, [start, end])
+      ? await queryWind(`
+          SELECT to_timestamp(floor(extract(epoch from received_at) / $3::int) * $3::int) AS received_at,
+            avg(speed) AS speed, max(gust) AS gust, NULL::real AS direction, count(*)::int AS samples
+          FROM wind_readings WHERE received_at BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1
+        `, [start, end, bucketMinutes * 60])
       : await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings WHERE received_at BETWEEN $1 AND $2 ORDER BY received_at,id', [start, end]);
     const {rows: [latest = null]} = await queryWind('SELECT received_at,speed,gust,direction FROM wind_readings ORDER BY received_at DESC,id DESC LIMIT 1');
     res.json({rows, latest, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
