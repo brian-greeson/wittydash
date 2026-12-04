@@ -20,6 +20,7 @@ if (data.storageAvailable === false) {
 }
 offset=Date.parse(data.serverTime)-Date.now();latest=data.latest;failure=null;loaded=true;$('speed').textContent=fmt(latest?.speed);$('gust').textContent=fmt(latest?.gust);$('direction').textContent=latest?.direction==null?'—':`${compass(latest.direction)} ${latest.direction}°`;chart.data.datasets.forEach((ds,i)=>{ds.data=data.rows.map(row=>({x:Date.parse(row.received_at),y:i?row.gust:row.speed,direction:row.direction,samples:row.samples}));});chart.data.datasets[0].label=data.bucketMinutes?'Average wind speed':'Wind speed';chart.data.datasets[1].label=data.bucketMinutes?'Peak gust':'Gust';const rangeStart = Date.parse(data.serverTime) - range * 3600000;
 const bucketMs = data.bucketMinutes * 60000;
+chart.options.spanGaps = bucketMs || 2 * 60000;
 chart.options.scales.x.min = bucketMs ? Math.floor(rangeStart / bucketMs) * bucketMs : rangeStart;chart.options.scales.x.max=Date.parse(data.serverTime);chart.update('none');$('empty').textContent=data.rows.length?(data.bucketMinutes?'5-minute averages and peak gusts. Hover or tap to inspect an interval.':'Hover or tap the graph to inspect individual readings.'):'No readings in this time range.';}catch{failure='Connection lost';}finally{loading=false;age();if(range!==hours)refresh();}}
 $('ranges').addEventListener('click',e=>{if(!e.target.dataset.hours)return;hours=Number(e.target.dataset.hours);document.querySelectorAll('#ranges button').forEach(b => {
   b.classList.toggle('active', b === e.target);
