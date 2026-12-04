@@ -197,8 +197,7 @@ function renderChart() {
   const change = trend.data.length ? trend.data[1].y - trend.data[0].y : 0;
   const deadband = displaySpeed(0.5);
   const direction = change >= deadband ? 'rising' : change <= -deadband ? 'falling' : 'steady';
-  const arrows = { rising: '↗', falling: '↘', steady: '→' };
-  trend.label = `Wind trend ${arrows[direction]}`;
+  trend.label = `Trend ${direction}`;
   $('wind').setAttribute('aria-label', trend.data.length
     ? `Wind speed and gust history. Wind trend ${direction}.`
     : 'Wind speed and gust history');
