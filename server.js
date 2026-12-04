@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
+import { attachMqtt } from './mqtt.js';
 const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
 const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
   .filter(([, value]) => !value?.trim())
@@ -88,7 +89,20 @@ app.use((req, res, next) => {
 app.use(express.urlencoded({extended:false,limit:'16kb'}));
 app.use('/vendor',express.static(resolve('node_modules/chart.js/dist')));
 app.use(express.static(resolve('public')));
-const number=(v,max)=>typeof v==='string' && v.trim()!=='' && Number.isFinite(Number(v)) && Number(v)>=0 && Number(v)<=max ? Number(v):null;
+function number(value, max) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric >= 0 && numeric <= max ? numeric : null;
+}
+
+async function saveWindReading(body) {
+  const speed = number(body.windspeedmph, 250);
+  const gust = number(body.windgustmph, 250);
+  const direction = number(body.winddir, 360);
+  if (speed === null) throw Object.assign(new Error('Invalid windspeedmph'), { status: 400 });
+  await queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)', [speed, gust, direction === 360 ? 0 : direction]);
+}
+
 app.post('/api/wind/:token',async(req,res)=>{
  if (!INGEST_TOKEN?.trim()) {
    res.locals.requestError = 'INGEST_TOKEN is missing';
@@ -99,12 +113,14 @@ app.post('/api/wind/:token',async(req,res)=>{
    res.locals.requestError = 'Invalid ingestion token';
    return res.sendStatus(403);
  }
- const body=req.body??{}; const speed=number(body.windspeedmph,250),gust=number(body.windgustmph,250),direction=number(body.winddir,360);
- if(speed===null) {
-   res.locals.requestError = 'Invalid windspeedmph';
-   return res.status(400).send('Invalid windspeedmph');
+ try {
+   await saveWindReading(req.body ?? {});
+ } catch (err) {
+   if (err.status !== 400) throw err;
+   res.locals.requestError = err.message;
+   return res.status(400).send(err.message);
  }
- await queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)',[speed,gust,direction===360?0:direction]); res.send('OK');
+ res.send('OK');
 });
 app.get('/api/wind',async(req,res)=>{
   const hours = Number(req.query.hours ?? 3);
@@ -136,4 +152,7 @@ app.use((err, req, res, next) => {
   if (err.status >= 400 && err.status < 500) return res.sendStatus(err.status);
   res.status(500).send('Server error');
 });
-app.listen(Number(PORT),'0.0.0.0');
+const server = app.listen(Number(PORT), '0.0.0.0');
+attachMqtt(server, saveWindReading).catch(err => {
+  console.error('MQTT listener could not start', err.code ?? err.name);
+});

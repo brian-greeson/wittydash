@@ -22,7 +22,7 @@ If using a file instead of exported variables, run `node --env-file=.env server.
 
 For a DigitalOcean managed database with a private CA, add the runtime variable `PG_CA_CERT` with value `${db.CA_CERT}`. Replace `db` with the same database component name used for `DATABASE_URL`. For an external database, use its CA certificate PEM (literal or escaped newlines). The app uses that CA to verify the certificate and hostname even when the generated database URL includes `sslmode=require`.
 
-The web service and `/up` start even when PostgreSQL is unconfigured or unavailable. When PostgreSQL is unavailable, `GET /api/wind` still returns HTTP 200 with empty readings and `storageAvailable: false`. The dashboard shows **Wind data unavailable** and keeps polling. PostgreSQL is needed to retrieve or save readings. The ingestion token is needed to accept uploads. Uploads return HTTP 503 when storage is unavailable or `INGEST_TOKEN` is unset. The app does not buffer those uploads. If a database error reports `ENOTFOUND`, verify that `DATABASE_URL` resolves to the attached database's actual hostname and that the binding references the correct component. Save configuration changes and redeploy.
+The web service and `/up` start even when PostgreSQL is unconfigured or unavailable. When PostgreSQL is unavailable, `GET /api/wind` still returns HTTP 200 with empty readings and `storageAvailable: false`. The dashboard shows **Wind data unavailable** and keeps polling. PostgreSQL is needed to retrieve or save readings. HTTP uploads return 503 when storage is unavailable or `INGEST_TOKEN` is unset. The app does not buffer those uploads. If a database error reports `ENOTFOUND`, verify that `DATABASE_URL` resolves to the attached database's actual hostname and that the binding references the correct component. Save configuration changes and redeploy.
 
 PostgreSQL stores all accepted observations for the life of the database. The app applies no automatic retention policy and writes no readings to the App Platform filesystem.
 
@@ -44,7 +44,24 @@ Replace `YOUR_TOKEN` with the exact runtime `INGEST_TOKEN`. HTTPS support depend
 
 [DigitalOcean documents automatic HTTP-to-HTTPS upgrades](https://docs.digitalocean.com/products/app-platform/details/limits/). During an HTTP test, any `3xx` means the original POST did not reach this app. A station would need to follow the redirect, negotiate TLS and resend the same POST body. Some redirects can turn a POST into a GET, so confirm delivery on the dashboard. For an HTTP-only station, configure a relay on the trusted station network that accepts the same path over HTTP and forwards the POST body and content type directly to the app's HTTPS endpoint. In the station settings use the relay's hostname and listening port in place of the app hostname and port. Plain HTTP exposes the token on that network.
 
-## Verify uploads and dashboard
+## MQTT over secure WebSocket
+
+This optional listener runs in the same web service as the dashboard. DigitalOcean handles public TLS. Set these **Run Time** variables on the web service:
+
+| Variable | Value |
+| --- | --- |
+| `MQTT_USERNAME` | A username for the station |
+| `MQTT_PASSWORD` | A separate secret stored as an encrypted runtime variable |
+| `MQTT_TOPIC` | The exact Publish Topic shown on the station |
+| `MQTT_WS_PATH` | Optional WebSocket path. Defaults to `/mqtt`. Set to `/` if the console uses only the root path. |
+
+In **Weather Services → Customized**, choose **MQTT** and **MQTT over WebSocket**. The target is `wss://YOUR_HOST.ondigitalocean.app/mqtt` on port `443`. If your firmware shows separate host and path fields, enter the public app hostname and configured WebSocket path in those fields. Use the configured topic, username, and password, and a unique client ID. A 60-second keepalive is a starting point. Use the shortest upload interval supported by the device.
+
+The console must support a secure WebSocket connection. The **MQTT over WebSocket** label alone does not confirm TLS, and using port `443` with a plain `ws://` client does not enable it. The WS3901B's exact WSS configuration and payload still need verification on the physical console.
+
+The listener accepts MQTT 3.1 or 3.1.1 at QoS 0 or 1. Publish a JSON object such as `{"windspeedmph":14.2,"windgustmph":19.6,"winddir":68}` to the configured topic to test it. For a local test with no TLS proxy, connect to `ws://127.0.0.1:8080/mqtt` using test credentials. Check **Runtime Logs** for MQTT connection and publish results and the dashboard for the saved observation.
+
+## Verify HTTP uploads and dashboard
 
 Set `WIND_ORIGIN` to the local or deployed origin and export the matching `INGEST_TOKEN`. Send a form-encoded upload:
 
