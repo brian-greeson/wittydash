@@ -23,6 +23,7 @@ let requestedRange = activeRange;
 let chartTimeZone;
 let rangeNote = '';
 const rangeButtons = [...document.querySelectorAll('#ranges button')];
+const moreRanges = $('more-ranges');
 let latest = null;
 let historyRows = [];
 let offset = 0;
@@ -34,8 +35,14 @@ const chart = new Chart($('wind'), {
   type: 'line',
   data: {
     datasets: [
-      { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d020', fill: true },
-      { label: 'Gust', data: [], borderColor: '#ffc47f', backgroundColor: '#ffc47f' }
+      { label: 'Wind speed', data: [], borderColor: '#52e0d0', backgroundColor: '#52e0d0' },
+      {
+        label: 'Gust',
+        data: [],
+        borderColor: '#ffc47f',
+        backgroundColor: '#ffc47f',
+        fill: { target: 0, above: '#ffc47f26', below: 'transparent' }
+      }
     ]
   },
   options: {
@@ -45,7 +52,7 @@ const chart = new Chart($('wind'), {
     interaction: { mode: 'nearest', axis: 'x', intersect: false },
     elements: { point: { radius: 1, hoverRadius: 6 }, line: { borderWidth: 2, tension: 0 } },
     plugins: {
-      legend: { labels: { color: '#c1d3e4', usePointStyle: true } },
+      legend: { labels: { color: '#c1d3e4', usePointStyle: true, pointStyle: 'line' } },
       tooltip: {
         callbacks: {
           title: ([item]) => clock(item.parsed.x, chartTimeZone) + (item.raw.samples != null ? ' · 5-minute interval' : ''),
@@ -73,8 +80,7 @@ const chart = new Chart($('wind'), {
       y: {
         beginAtZero: true,
         ticks: { color: '#aabed3' },
-        grid: { color: '#30465d' },
-        title: { display: true, text: unit, color: '#aabed3' }
+        grid: { color: '#30465d' }
       }
     }
   }
@@ -109,7 +115,6 @@ function renderChart() {
       samples: row.samples
     }));
   });
-  chart.options.scales.y.title.text = unit;
   chart.update('none');
 }
 
@@ -141,6 +146,15 @@ function updateRangeFeedback() {
   const message = pending && !rangeNote ? `Loading ${label}…` : rangeNote;
   if ($('range-status').textContent !== message) $('range-status').textContent = message;
   $('chart-region').setAttribute('aria-busy', String(pending));
+}
+
+function updateRangeSelection() {
+  rangeButtons.forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.range === activeRange));
+  });
+  const longRange = activeRange === '24' || activeRange === '168';
+  moreRanges.value = longRange ? activeRange : '';
+  moreRanges.dataset.selected = String(longRange);
 }
 
 async function refresh() {
@@ -192,15 +206,13 @@ async function refresh() {
     chartTimeZone = data.timeZone;
     renderChart();
 
-    rangeButtons.forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.range === activeRange));
-    });
+    updateRangeSelection();
 
     if (daylight) {
-      const times = `Sunrise ${shortTime(rangeStart, chartTimeZone)} · Sunset ${shortTime(rangeEnd, chartTimeZone)} (station time)`;
+      const times = `Sunrise ${shortTime(rangeStart, chartTimeZone)} · Sunset ${shortTime(rangeEnd, chartTimeZone)}`;
       $('empty').textContent = historyRows.length ? times : `No daylight readings yet. ${times}`;
     } else if (!historyRows.length) $('empty').textContent = 'No readings in this time range.';
-    else $('empty').textContent = data.bucketMinutes ? 'Average wind speed and peak gusts over five minutes.' : '';
+    else $('empty').textContent = '';
   } catch {
     if (range === requestedRange) failure = 'Connection lost';
   } finally {
@@ -224,13 +236,22 @@ $('units').addEventListener('click', event => {
   renderChart();
 });
 
-$('ranges').addEventListener('click', event => {
-  const nextRange = event.target.closest('button')?.dataset.range;
-  if (!nextRange) return;
+function requestRange(nextRange) {
   requestedRange = nextRange;
   rangeNote = '';
   updateRangeFeedback();
   refresh();
+}
+
+$('ranges').addEventListener('click', event => {
+  const nextRange = event.target.closest('button')?.dataset.range;
+  if (nextRange) requestRange(nextRange);
+});
+
+moreRanges.addEventListener('change', () => {
+  const nextRange = moreRanges.value;
+  updateRangeSelection();
+  if (nextRange) requestRange(nextRange);
 });
 
 updateUnits();

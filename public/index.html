@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1420">
   <title>Wind Station</title>
   <link rel="stylesheet" href="/style.css">
@@ -34,30 +34,35 @@
           <span id="bearing" class="bearing" hidden></span>
         </div>
         <div class="compass-values">
-          <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span data-speed-unit>mph</span></div>
-          <div class="gust">Gust <span id="gust">—</span> <span data-speed-unit>mph</span></div>
+          <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
+          <div class="gust">Gust <span id="gust">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
         </div>
       </div>
       <span id="direction" class="sr-only">Direction unavailable</span>
     </section>
 
     <section class="panel" aria-labelledby="history-title">
-      <div class="history-heading">
-        <h2 id="history-title">Wind history</h2>
-        <p id="range-status" role="status"></p>
-      </div>
+      <h2 id="history-title" class="sr-only">Wind history</h2>
       <div id="ranges" class="ranges" role="group" aria-label="Time range">
         <button type="button" data-range="0.5" aria-pressed="true" aria-label="30 minutes">30m</button>
         <button type="button" data-range="1" aria-pressed="false">1h</button>
         <button type="button" data-range="3" aria-pressed="false">3h</button>
         <button type="button" data-range="daylight" aria-pressed="false" aria-label="Daylight, sunrise to sunset">Daylight</button>
-        <button type="button" data-range="24" aria-pressed="false">24h</button>
-        <button type="button" data-range="168" aria-pressed="false">7d</button>
+        <button type="button" class="wide-range" data-range="24" aria-pressed="false">24h</button>
+        <button type="button" class="wide-range" data-range="168" aria-pressed="false">7d</button>
+        <select id="more-ranges" aria-label="More history ranges">
+          <option value="">More</option>
+          <option value="24">24h</option>
+          <option value="168">7d</option>
+        </select>
+      </div>
+      <div class="history-meta">
+        <p id="range-status" role="status"></p>
+        <p id="empty">Waiting for readings.</p>
       </div>
       <div id="chart-region" class="chart">
         <canvas id="wind" aria-label="Wind speed and gust history" role="img"></canvas>
       </div>
-      <p id="empty" class="chart-note">Waiting for readings.</p>
     </section>
   </main>
 </body>
