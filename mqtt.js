@@ -68,15 +68,28 @@ export async function attachMqtt(server, saveWindReading) {
   });
 
   for (const event of ['connectionError', 'clientError']) {
-    broker.on(event, (client, err) => log(event, route, err.code ?? err.name));
+    broker.on(event, (client, err) => {
+      const reason = err.message === 'connect did not arrive in time'
+        ? 'Timed out waiting for MQTT CONNECT'
+        : err.code ?? err.name;
+      log(event, route, reason);
+    });
   }
   const websocket = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD + 1024 });
   server.on('upgrade', (request, socket, head) => {
-    if (request.url.split('?')[0] !== route) {
+    const path = request.url.split('?')[0];
+    if (path !== route) {
+      // Distinguish common defaults without writing arbitrary URLs or secrets to logs.
+      const requestedRoute = path === '/' || path === '/mqtt' ? path : 'other';
+      log('upgrade', requestedRoute, `WebSocket path does not match ${route}`);
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       return;
     }
+    const failedUpgrade = () => log('upgrade', route, 'WebSocket handshake did not complete');
+    socket.once('close', failedUpgrade);
     websocket.handleUpgrade(request, socket, head, connection => {
+      socket.off('close', failedUpgrade);
+      log('upgrade', route);
       const stream = createWebSocketStream(connection);
       stream.on('error', err => log('transport', route, err.code ?? err.name));
       broker.handle(stream, request);

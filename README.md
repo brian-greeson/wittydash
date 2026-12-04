@@ -61,6 +61,8 @@ The console must support a secure WebSocket connection. The **MQTT over WebSocke
 
 The listener accepts MQTT 3.1 or 3.1.1 at QoS 0 or 1. Publish a JSON object such as `{"windspeedmph":14.2,"windgustmph":19.6,"winddir":68}` to the configured topic to test it. For a local test with no TLS proxy, connect to `ws://127.0.0.1:8080/mqtt` using test credentials. Check **Runtime Logs** for MQTT connection and publish results and the dashboard for the saved observation.
 
+In **Runtime Logs**, `upgrade` reports WebSocket handshakes that reached the app, `connect` reports MQTT authentication, and `publish` reports whether the reading was stored. An `upgrade` failure at `/` can indicate a console that defaults to the root WebSocket path. Requests that are redirected or fail TLS at DigitalOcean's ingress never reach these app logs.
+
 ## Verify HTTP uploads and dashboard
 
 Set `WIND_ORIGIN` to the local or deployed origin and export the matching `INGEST_TOKEN`. Send a form-encoded upload:
