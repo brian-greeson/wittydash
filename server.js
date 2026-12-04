@@ -1,17 +1,12 @@
 import express from 'express';
 import pg from 'pg';
-import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
 import { resolve } from 'node:path';
 import { startEcowittCloud } from './ecowitt-cloud.js';
-import { attachMqtt } from './mqtt.js';
-const {DATABASE_URL, INGEST_TOKEN, PORT=8080, PG_CA_CERT}=process.env;
-const missing = Object.entries({ DATABASE_URL, INGEST_TOKEN })
-  .filter(([, value]) => !value?.trim())
-  .map(([name]) => name);
-if (missing.length) {
-  console.warn(`Missing runtime environment variables: ${missing.join(', ')}`);
+const {DATABASE_URL, PORT=8080, PG_CA_CERT}=process.env;
+if (!DATABASE_URL?.trim()) {
+  console.warn('Missing runtime environment variable: DATABASE_URL');
 }
 let pool;
 let databaseReady;
@@ -73,7 +68,6 @@ app.use((req, res, next) => {
   // Log fixed route labels, including when a request fails before routing.
   let route = 'unmatched';
   if (['/api/wind', '/up', '/health'].includes(path)) route = path;
-  else if (/^\/api\/wind\/[^/]+$/.test(path)) route = '/api/wind/:token';
   else if (path === '/api' || path.startsWith('/api/')) route = '/api/*';
 
   res.once('close', () => {
@@ -87,7 +81,6 @@ app.use((req, res, next) => {
   });
   next();
 });
-app.use(express.urlencoded({extended:false,limit:'16kb'}));
 app.use('/vendor',express.static(resolve('node_modules/chart.js/dist')));
 app.use(express.static(resolve('public')));
 function number(value, max) {
@@ -97,15 +90,12 @@ function number(value, max) {
 }
 
 let cloudSchemaReady;
-async function saveWindReading(body, cloudSample) {
+async function saveWindReading(body, { id, observedAt }) {
   const speed = number(body.windspeedmph, 250);
   const gust = number(body.windgustmph, 250);
   const degrees = number(body.winddir, 360);
   const direction = degrees === 360 ? 0 : degrees;
   if (speed === null) throw Object.assign(new Error('Invalid windspeedmph'), { status: 400 });
-  if (!cloudSample) {
-    return queryWind('INSERT INTO wind_readings(speed,gust,direction) VALUES($1,$2,$3)', [speed, gust, direction]);
-  }
 
   cloudSchemaReady ??= queryWind(`
     ALTER TABLE wind_readings ADD COLUMN IF NOT EXISTS ecowitt_sample_id text;
@@ -120,28 +110,9 @@ async function saveWindReading(body, cloudSample) {
     INSERT INTO wind_readings(speed, gust, direction, received_at, ecowitt_sample_id)
     VALUES ($1, $2, $3, $4, $5)
     ON CONFLICT (ecowitt_sample_id) WHERE ecowitt_sample_id IS NOT NULL DO NOTHING
-  `, [speed, gust, direction, cloudSample.observedAt, cloudSample.id]);
+  `, [speed, gust, direction, observedAt, id]);
 }
 
-app.post('/api/wind/:token',async(req,res)=>{
- if (!INGEST_TOKEN?.trim()) {
-   res.locals.requestError = 'INGEST_TOKEN is missing';
-   return res.sendStatus(503);
- }
- const a=Buffer.from(req.params.token), b=Buffer.from(INGEST_TOKEN);
- if(a.length!==b.length || !timingSafeEqual(a,b)) {
-   res.locals.requestError = 'Invalid ingestion token';
-   return res.sendStatus(403);
- }
- try {
-   await saveWindReading(req.body ?? {});
- } catch (err) {
-   if (err.status !== 400) throw err;
-   res.locals.requestError = err.message;
-   return res.status(400).send(err.message);
- }
- res.send('OK');
-});
 app.get('/api/wind',async(req,res)=>{
   const hours = Number(req.query.hours ?? 3);
   if (![1, 3, 6, 12, 24, 168].includes(hours)) {
@@ -172,8 +143,5 @@ app.use((err, req, res, next) => {
   if (err.status >= 400 && err.status < 500) return res.sendStatus(err.status);
   res.status(500).send('Server error');
 });
-const server = app.listen(Number(PORT), '0.0.0.0');
-attachMqtt(server, saveWindReading).catch(err => {
-  console.error('MQTT listener could not start', err.code ?? err.name);
-});
+app.listen(Number(PORT), '0.0.0.0');
 startEcowittCloud(saveWindReading);
