@@ -1,4 +1,4 @@
-const MPH_TO_KNOTS = 0.86897624;
+import { createGearPanel, MPH_TO_KNOTS } from './gear.js';
 
 const $ = id => document.getElementById(id);
 const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -59,6 +59,7 @@ let chartTimeZone;
 let rangeNote = '';
 let latest = null;
 let thrashBaseline = null;
+let gearWind = null;
 let historyRows = [];
 let historyBucketMinutes = null;
 let historyAverages = [];
@@ -66,6 +67,7 @@ let offset = 0;
 let failure = null;
 let loading = false;
 let loaded = false;
+const gearPanel = createGearPanel();
 
 const chart = new Chart($('wind'), {
   type: 'line',
@@ -224,6 +226,7 @@ function setStatus(message, state, ageText = '') {
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
   renderThrashTrend(state);
+  gearPanel.update(gearWind, state, unit);
 }
 
 function updateFreshness() {
@@ -296,6 +299,7 @@ async function refresh() {
     offset = serverTime - Date.now();
     latest = data.latest;
     thrashBaseline = data.thrashBaseline;
+    gearWind = data.gearWind;
     failure = null;
     loaded = true;
     renderLatest();
@@ -340,6 +344,7 @@ $('units').addEventListener('click', event => {
   unit = nextUnit;
   savePreferences();
   updateUnits();
+  gearPanel.update(gearWind, $('conditions').dataset.state, unit);
   renderChart();
 });
 
@@ -372,6 +377,7 @@ document.addEventListener('pointerdown', event => {
 }, { capture: true });
 
 updateUnits();
+gearPanel.update(null, 'waiting', unit);
 setInterval(updateFreshness, 1000);
 setInterval(refresh, 5000);
 refresh();

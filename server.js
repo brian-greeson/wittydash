@@ -69,7 +69,7 @@ async function queryWind(sql, params) {
 const app=express(); app.disable('x-powered-by');
 app.use((req, res, next) => {
   const path = req.path.toLowerCase().replace(/\/$/, '') || '/';
-  if (['/', '/index.html', '/app.js', '/style.css', '/favicon.ico'].includes(path) || path.startsWith('/vendor/')) {
+  if (['/', '/index.html', '/app.js', '/gear.js', '/style.css', '/favicon.ico'].includes(path) || path.startsWith('/vendor/')) {
     return next();
   }
 
@@ -159,10 +159,16 @@ app.get('/api/wind',async(req,res)=>{
             AND prior.received_at BETWEEN latest.received_at - INTERVAL '12 minutes'
               AND latest.received_at - INTERVAL '10 minutes'
             AND prior.speed > 0 AND prior.gust IS NOT NULL
-          ORDER BY prior.received_at DESC, prior.id DESC LIMIT 1) AS thrash_baseline
+          ORDER BY prior.received_at DESC, prior.id DESC LIMIT 1) AS thrash_baseline,
+        (SELECT json_build_object('average', avg(recent.speed), 'peakGust', max(recent.gust),
+            'samples', count(DISTINCT recent.received_at),
+            'spanSeconds', extract(epoch FROM max(recent.received_at) - min(recent.received_at)))
+          FROM wind_readings AS recent
+          WHERE $1::boolean AND recent.received_at > latest.received_at - INTERVAL '10 minutes'
+            AND recent.received_at <= latest.received_at) AS gear_wind
       FROM wind_readings AS latest ORDER BY latest.received_at DESC, latest.id DESC LIMIT 1
     `, [chartView]);
-    const { thrash_baseline: thrashBaseline = null, ...latest } = current ?? {};
+    const { thrash_baseline: thrashBaseline = null, gear_wind: gearWind = null, ...latest } = current ?? {};
     let averages;
     if (chartView) {
       const averageEnd = Math.min(+end, +now);
@@ -174,7 +180,7 @@ app.get('/api/wind',async(req,res)=>{
       averages = movingAverages(raw, rows, +start, averageEnd, interval);
     }
     res.json({rows, latest: current ? latest : null, bucketMinutes, serverTime: new Date().toISOString(), rangeStart: start, rangeEnd: end,
-      ...(chartView ? { averages, thrashBaseline } : {}),
+      ...(chartView ? { averages, thrashBaseline, gearWind } : {}),
       ...(daylightWindow ? { timeZone: daylightWindow.timeZone } : {})});
   } catch (err) {
     if (err.status !== 503) throw err;

@@ -23,10 +23,15 @@
     </header>
 
     <section id="conditions" class="conditions" aria-label="Latest conditions" data-state="waiting">
-      <div class="freshness">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="status" role="status">Connecting…</span>
-        <time id="reading-age"></time>
+      <div class="conditions-bar">
+        <button type="button" id="gear-button" aria-haspopup="dialog" aria-controls="gear-sheet">
+          <span id="gear-pill-text">What to grab</span><span aria-hidden="true">›</span>
+        </button>
+        <div class="freshness">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status" role="status">Connecting…</span>
+          <time id="reading-age"></time>
+        </div>
       </div>
       <div class="wind-summary">
         <div class="compass">
@@ -81,5 +86,42 @@
       </div>
     </section>
   </main>
+  <dialog id="gear-sheet" aria-labelledby="gear-title">
+    <div class="gear-heading">
+      <h2 id="gear-title">What to grab</h2>
+      <button type="button" id="gear-close" aria-label="Close gear sheet">×</button>
+    </div>
+    <div id="gear-results">
+      <p id="gear-conditions"></p>
+      <p id="gear-notice" role="status" hidden></p>
+      <div id="gear-matches" class="gear-matches"></div>
+      <button type="button" id="gear-edit" class="gear-wide">Edit gear ranges</button>
+    </div>
+    <form id="gear-form" hidden>
+      <p>Save a wind range for each setup you ride. Ranges stay in this browser.</p>
+      <div id="gear-setups"></div>
+      <div class="gear-form-actions">
+        <button type="button" id="gear-add">Add setup</button>
+        <button type="button" id="gear-cancel">Cancel</button>
+        <button type="submit">Save ranges</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="gear-setup-template">
+    <fieldset class="gear-setup">
+      <legend></legend>
+      <label>Sport <select name="sport" required>
+        <option value="wingfoil">Wingfoil</option>
+        <option value="kitefoil">Kitefoil</option>
+        <option value="twintip">Twin-tip</option>
+      </select></label>
+      <label>Gear <input name="name" maxlength="36" placeholder="5 m² wing + freeride foil" required></label>
+      <div class="gear-limits">
+        <label>Min <span data-gear-unit></span><input type="number" name="min" min="0" step="0.1" required></label>
+        <label>Max <span data-gear-unit></span><input type="number" name="max" min="0" step="0.1" required></label>
+        <button type="button" data-remove>Remove</button>
+      </div>
+    </fieldset>
+  </template>
 </body>
 </html>
