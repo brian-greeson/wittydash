@@ -41,35 +41,59 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .conditions { grid-area: conditions; padding-bottom: 16px; min-width: 0; text-align: center; }
-.conditions-bar { display: flex; align-items: center; justify-content: center; gap: 4px 8px; }
-#gear-button {
+.conditions-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  max-width: 53%;
-  padding-inline: 9px;
+  justify-content: center;
+  gap: 0 12px;
+}
+#gear-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
   border-radius: 24px;
   background: transparent;
-  font-size: 12px;
-  white-space: nowrap;
+  font-size: 13px;
 }
-#gear-button[data-match="true"] { border-color: var(--wind); color: var(--wind); }
-#gear-pill-text { overflow: hidden; text-overflow: ellipsis; }
+.gear-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  line-height: 1.35;
+}
+#gear-button[data-match="true"] .gear-pill { border-color: var(--wind); color: var(--wind); }
+#gear-pill-text { min-width: 0; overflow-wrap: anywhere; }
 .freshness {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   min-width: 0;
-  column-gap: 6px;
+  max-width: 100%;
+  gap: 2px 5px;
   min-height: 32px;
-  padding: 5px 4px;
+  padding: 5px 6px;
   border-radius: 8px;
   color: var(--secondary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
-#status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #reading-age { white-space: nowrap; }
+
+@media (max-width: 360px) {
+  .conditions-bar { column-gap: 6px; }
+  .freshness { padding-inline: 4px; }
+}
 
 .status-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .conditions[data-state="live"] .status-dot { color: var(--wind); }
@@ -349,8 +373,6 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
     gap: 8px 12px;
   }
   .conditions { align-self: center; }
-  .conditions-bar { flex-wrap: wrap; }
-  #gear-button { max-width: 100%; }
   .wind-summary {
     --compass-size: clamp(96px, 39dvh, 238px);
     --thrash-width: clamp(78px, 11vw, 116px);
