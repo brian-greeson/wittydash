@@ -11,16 +11,7 @@
 </head>
 <body>
   <main>
-    <header class="page-header">
-      <h1>Wind Station</h1>
-      <div class="header-actions">
-        <button type="button" id="add-wind" hidden>Add wind</button>
-        <div id="units" class="units" role="group" aria-label="Wind speed units">
-          <button type="button" data-unit="mph" aria-pressed="true">mph</button>
-          <button type="button" data-unit="kt" aria-pressed="false" aria-label="Knots">kt</button>
-        </div>
-      </div>
-    </header>
+    <h1 class="sr-only">Wind Station</h1>
 
     <section id="conditions" class="conditions" aria-label="Latest conditions" data-state="waiting">
       <div class="conditions-bar">
@@ -46,6 +37,10 @@
             <div class="speed"><span class="sr-only">Wind speed </span><span id="speed">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
             <div class="gust">Gust <span id="gust">—</span> <span class="sr-only" data-speed-unit>mph</span></div>
           </div>
+          <button type="button" id="add-wind" class="compass-control" hidden><span class="compass-badge">Add wind</span></button>
+          <button type="button" id="units" class="compass-control" aria-label="Wind units: mph. Switch to knots">
+            <span class="compass-badge"><span id="unit-badge">mph</span> <span aria-hidden="true">⇄</span></span>
+          </button>
         </div>
         <div class="thrash">
           <div class="thrash-face" aria-hidden="true"><span id="thrash-pointer" hidden></span></div>
