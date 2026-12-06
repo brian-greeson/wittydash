@@ -40,10 +40,6 @@ Run Wind Station as a long-running Node.js 24 web service with persistent Postgr
 
 ## Polling and history
 
-**What to grab** compares the latest 10-minute mean wind and peak gust with your gear ranges, independently of the chart's selected range. Suggestions require at least three distinct observations spanning two minutes and an available gust reading. Gear edits are saved in your browser.
-
-The editable starter ranges are 12–27 mph for a 5 m² wing and freeride foil, 12–22 mph for a 10 m² kite and foil board, and 16–24 mph for a 12 m² kite and twin-tip. When more than one starter setup matches, the pill favors kitefoil below 14 mph, wingfoil from 14 to under 18 mph, and twin-tip at 18 mph and above. These are intentionally narrower ranges than the published examples below. Set your own ranges using your gear, rider weight, and experience. [Duotone Unit chart](https://a.storyblok.com/f/120582/x/cafae2c000/dtf25_whats_new_a4.pdf#page=8) · [Ozone Alpha hydrofoil chart](https://ozonekites.com/app/uploads/2020/10/Alpha-V2-Info.pdf#page=10) · [Cabrinha Switchblade chart](https://www.cabrinha.com/collections/all-kites/products/2026-switchblade-design-works)
-
 Wind Station polls Ecowitt.net about every 30 seconds and stores each device timestamp once. It ingests the latest snapshot, so readings missed between polls are not backfilled. The dashboard refreshes every five seconds and marks the station stale when the latest observation is at least five minutes old.
 
 The dashboard defaults to **30m** and **mph**. A preference cookie remembers the selected range and units on return visits. **30m** and **1h** show individual observations. **3h**, **Daylight**, **24h**, and **7d** show average speed and peak gust in 2-minute, 10-minute, 15-minute, and hourly buckets, respectively. **Daylight** spans sunrise to sunset in the station time zone. The blue **10m avg** and violet **60m avg** lines use valid observations from their own trailing windows, including readings from before the visible range. Missing values are skipped. Each line breaks after a gap of at least its own window length and resumes after two valid readings.

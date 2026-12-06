@@ -41,59 +41,23 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .conditions { grid-area: conditions; padding-bottom: 16px; min-width: 0; text-align: center; }
-.conditions-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0 12px;
-}
-#gear-button {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  min-width: 44px;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: transparent;
-  font-size: 13px;
-}
-.gear-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  line-height: 1.35;
-}
-#gear-button[data-match="true"] .gear-pill { border-color: var(--wind); color: var(--wind); }
-#gear-pill-text { min-width: 0; overflow-wrap: anywhere; }
 .freshness {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  gap: 2px 5px;
+  gap: 6px;
   min-height: 32px;
   padding: 5px 6px;
   border-radius: 8px;
   color: var(--secondary);
   font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
+.freshness-copy { min-width: 0; overflow-wrap: anywhere; }
 #reading-age { white-space: nowrap; }
-
-@media (max-width: 360px) {
-  .conditions-bar { column-gap: 6px; }
-  .freshness { padding-inline: 4px; }
-}
 
 .status-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .conditions[data-state="live"] .status-dot { color: var(--wind); }
@@ -124,7 +88,7 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 }
 .compass-control {
   position: absolute;
-  top: -11px;
+  top: -16px;
   z-index: 1;
   min-width: 44px;
   padding: 3px 0 0;
@@ -145,7 +109,7 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   line-height: 1.2;
 }
 #units { left: 83%; }
-#add-wind { top: -16px; right: 80%; }
+#add-wind { right: 80%; }
 
 .compass-face { position: absolute; inset: 0; border: 1px solid #65839f; border-radius: 50%; }
 .compass-face::before {
@@ -283,84 +247,6 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   white-space: nowrap;
 }
 
-#gear-sheet {
-  position: fixed;
-  inset: auto 0 0;
-  width: min(100%, 540px);
-  max-width: none;
-  max-height: min(90dvh, 640px);
-  margin: 0 auto;
-  padding: 14px 14px max(16px, env(safe-area-inset-bottom));
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 1px solid var(--border);
-  border-radius: 22px 22px 0 0;
-  background: var(--panel);
-  color: inherit;
-}
-#gear-sheet::backdrop { background: rgb(3 9 20 / 65%); }
-.gear-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.gear-heading h2 { margin: 0; font-size: 23px; letter-spacing: -.03em; }
-#gear-close { min-width: 44px; font-size: 24px; background: transparent; border-color: transparent; }
-#gear-sheet p { margin: 4px 0 12px; color: var(--secondary); font-size: 14px; }
-#gear-sheet .gust-notice { color: var(--gust); }
-.gear-matches { display: grid; gap: 8px; }
-.gear-card {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  text-align: left;
-}
-.gear-card strong, .gear-card small, .gear-card span span { display: block; overflow-wrap: anywhere; }
-.gear-card small { color: var(--secondary); font-size: 12px; font-weight: 500; }
-.gear-sport-icon {
-  position: relative;
-  height: 44px;
-  border-radius: 9px;
-  background: #153842;
-  color: var(--wind);
-}
-.gear-sport-icon::before, .gear-sport-icon::after { content: ""; position: absolute; }
-.gear-sport-icon::before {
-  inset: 9px 9px 17px;
-  border: 2px solid;
-  border-radius: 70% 28% 60% 30%;
-  transform: rotate(-20deg);
-}
-.gear-sport-icon.kitefoil::before, .gear-sport-icon.twintip::before {
-  border-radius: 50% 50% 35% 35%;
-  border-bottom-color: transparent;
-  transform: rotate(12deg);
-}
-.gear-sport-icon::after {
-  inset: 23px 13px 9px 18px;
-  border-left: 2px solid;
-  border-bottom: 2px solid;
-  transform: skewX(-20deg);
-}
-.gear-wide { width: 100%; margin-top: 10px; background: transparent; }
-.gear-setup { display: grid; gap: 7px; min-width: 0; margin: 0 0 8px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; }
-.gear-setup legend { color: var(--wind); font-weight: 650; }
-.gear-setup label { display: grid; gap: 3px; color: var(--secondary); font-size: 12px; }
-.gear-setup label:has([data-gear-unit]) { display: block; }
-.gear-setup :is(input, select) {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 5px 7px;
-  color: inherit;
-  background: #0b1420;
-  font: inherit;
-  font-size: 16px;
-}
-.gear-limits, .gear-form-actions { display: grid; align-items: end; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 6px; }
-.gear-limits button, .gear-form-actions button { padding-inline: 8px; }
-.gear-form-actions [type="submit"] { background: var(--wind); border-color: var(--wind); color: #08232c; }
-
 @media (orientation: portrait) and (min-width: 700px) {
   main { max-width: 1040px; gap: 14px; }
   .wind-summary { --compass-size: 192px; }
@@ -378,12 +264,11 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
     --thrash-width: clamp(78px, 11vw, 116px);
     --dial-gap: 18px;
     padding-left: 14px;
-    margin-top: 26px;
+    margin-top: 44px;
   }
   .speed { font-size: clamp(28px, 5vw, 52px); }
-  .wind-summary:has(#add-wind:not([hidden])) { margin-top: 46px; }
-  #add-wind { top: -45px; left: -14px; right: auto; }
-  #units { top: -25px; }
+  .compass-control { top: -43px; }
+  #add-wind { left: -14px; right: auto; }
 }
 
 @media (min-width: 700px) and (orientation: portrait), (min-width: 950px) and (orientation: landscape) {
