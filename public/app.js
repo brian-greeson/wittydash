@@ -139,9 +139,9 @@ const chart = new Chart($('wind'), {
 });
 
 function updateUnits() {
-  $('unit-badge').textContent = unit;
-  $('units').setAttribute('aria-label', unit === 'mph'
-    ? 'Wind units: mph. Switch to knots' : 'Wind units: kt. Switch to mph');
+  document.querySelectorAll('#units button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.unit === unit));
+  });
   document.querySelectorAll('[data-speed-unit]').forEach(label => { label.textContent = unit; });
   $('speed').textContent = formatSpeed(displaySpeed(latest?.speed));
   $('gust').textContent = formatSpeed(displaySpeed(latest?.gust));
@@ -334,8 +334,10 @@ async function refresh() {
 
 $('add-wind').addEventListener('click', () => window.alert('Tap not registered, please tap harder to add wind.'));
 
-$('units').addEventListener('click', () => {
-  unit = unit === 'mph' ? 'kt' : 'mph';
+$('units').addEventListener('click', event => {
+  const nextUnit = event.target.closest('button')?.dataset.unit;
+  if (!nextUnit || nextUnit === unit) return;
+  unit = nextUnit;
   savePreferences();
   updateUnits();
   renderChart();

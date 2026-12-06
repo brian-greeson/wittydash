@@ -14,7 +14,7 @@
 body { margin: 0; }
 main {
   display: grid;
-  grid-template: "conditions" auto "history" minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: "header" auto "conditions" auto "history" minmax(0, 1fr) / minmax(0, 1fr);
   gap: 8px;
   height: 100vh;
   height: 100dvh;
@@ -23,6 +23,9 @@ main {
   padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
            max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
 }
+.page-header { grid-area: header; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h1 { margin: 0; font-size: clamp(20px, 6vw, 32px); letter-spacing: -.04em; }
+
 button, select {
   min-width: 0;
   min-height: 44px;
@@ -39,27 +42,31 @@ button, select {
 
 button[aria-pressed="true"], select[data-selected="true"] { background: var(--wind); border-color: var(--wind); color: #08232c; }
 :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.header-actions, .units { display: flex; gap: 4px; }
+#add-wind { padding-inline: 7px; white-space: nowrap; }
+.units button { min-width: 48px; padding: 0 8px; }
+
+@media (max-width: 360px) {
+  .units button { min-width: 44px; padding-inline: 4px; }
+  #add-wind { font-size: 13px; padding-inline: 5px; }
+}
 
 .conditions { grid-area: conditions; padding-bottom: 16px; min-width: 0; text-align: center; }
 .freshness {
-  display: inline-flex;
+  display: flex;
   justify-content: center;
   align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  gap: 6px;
+  flex-wrap: wrap;
+  column-gap: 6px;
   min-height: 32px;
-  padding: 5px 6px;
+  padding: 5px 10px;
   border-radius: 8px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
-.freshness-copy { min-width: 0; overflow-wrap: anywhere; }
-#reading-age { white-space: nowrap; }
 
-.status-dot { flex: 0 0 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .conditions[data-state="live"] .status-dot { color: var(--wind); }
 .conditions[data-state="stale"] .freshness { color: var(--gust); background: #30251b; }
 .conditions[data-state="error"] .freshness { color: #ffb3b3; background: #312129; }
@@ -86,30 +93,6 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
   width: min(var(--compass-size), calc(100% - var(--thrash-width) - var(--dial-gap)));
   aspect-ratio: 1;
 }
-.compass-control {
-  position: absolute;
-  top: -16px;
-  z-index: 1;
-  min-width: 44px;
-  padding: 3px 0 0;
-  background: transparent;
-  border: 0;
-  border-radius: 12px;
-  color: #d0e1f1;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.compass-control:not([hidden]) { display: grid; place-items: start center; }
-.compass-badge {
-  display: block;
-  padding: 3px 7px;
-  border: 1px solid #65839f;
-  border-radius: 20px;
-  background: #0b1420;
-  line-height: 1.2;
-}
-#units { left: 83%; }
-#add-wind { right: 80%; }
 
 .compass-face { position: absolute; inset: 0; border: 1px solid #65839f; border-radius: 50%; }
 .compass-face::before {
@@ -255,20 +238,19 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 
 @media (orientation: landscape) and (min-width: 560px) {
   main {
-    grid-template: "conditions history" minmax(0, 1fr) / clamp(185px, 28vw, 320px) minmax(0, 1fr);
+    grid-template: "header history" auto "conditions history" minmax(0, 1fr) / clamp(185px, 28vw, 320px) minmax(0, 1fr);
     gap: 8px 12px;
   }
+  .page-header { flex-wrap: wrap; }
+  h1 { font-size: clamp(19px, 2.4vw, 30px); }
   .conditions { align-self: center; }
   .wind-summary {
     --compass-size: clamp(96px, 39dvh, 238px);
     --thrash-width: clamp(78px, 11vw, 116px);
     --dial-gap: 18px;
     padding-left: 14px;
-    margin-top: 44px;
   }
   .speed { font-size: clamp(28px, 5vw, 52px); }
-  .compass-control { top: -43px; }
-  #add-wind { left: -14px; right: auto; }
 }
 
 @media (min-width: 700px) and (orientation: portrait), (min-width: 950px) and (orientation: landscape) {
@@ -278,7 +260,7 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 }
 
 @media (max-height: 360px) and (orientation: landscape) {
-  .wind-summary { --compass-size: clamp(84px, 31dvh, 126px); }
+  .wind-summary { --compass-size: clamp(84px, 31dvh, 126px); margin-top: 15px; }
   .speed { font-size: clamp(25px, 8dvh, 32px); }
   .gust { font-size: 13px; }
   .freshness { min-height: 26px; padding-block: 2px; }
