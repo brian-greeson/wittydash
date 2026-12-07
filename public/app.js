@@ -66,6 +66,9 @@ let offset = 0;
 let failure = null;
 let loading = false;
 let loaded = false;
+const windBoostMsPerMph = 4000;
+let windBoostUntil = 0;
+let windBoostFrame = null;
 
 const chart = new Chart($('wind'), {
   type: 'line',
@@ -138,12 +141,31 @@ const chart = new Chart($('wind'), {
   }
 });
 
+function renderWindSpeed() {
+  const speed = latest?.speed;
+  const boost = Math.max(0, windBoostUntil - performance.now()) / windBoostMsPerMph;
+  const text = formatSpeed(displaySpeed(speed == null ? null : speed + boost));
+  const readout = $('speed');
+  if (readout.textContent !== text) readout.textContent = text;
+  const label = $('wind-boost-label');
+  const boosted = speed != null && boost > 0;
+  if (label.hidden === boosted) {
+    label.hidden = !boosted;
+    $('gust-reading').hidden = boosted;
+  }
+}
+
+function animateWindBoost() {
+  renderWindSpeed();
+  windBoostFrame = performance.now() < windBoostUntil ? requestAnimationFrame(animateWindBoost) : null;
+}
+
 function updateUnits() {
   document.querySelectorAll('#units button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.unit === unit));
   });
   document.querySelectorAll('[data-speed-unit]').forEach(label => { label.textContent = unit; });
-  $('speed').textContent = formatSpeed(displaySpeed(latest?.speed));
+  renderWindSpeed();
   $('gust').textContent = formatSpeed(displaySpeed(latest?.gust));
 }
 
@@ -220,6 +242,12 @@ function setStatus(message, state, ageText = '') {
   $('conditions').dataset.state = state;
   const speed = latest?.speed;
   $('add-wind').hidden = state !== 'live' || !Number.isFinite(speed) || speed >= 13;
+  if (windBoostFrame !== null && (state !== 'live' || !Number.isFinite(speed))) {
+    cancelAnimationFrame(windBoostFrame);
+    windBoostFrame = null;
+    windBoostUntil = 0;
+    renderWindSpeed();
+  }
   // Change the live region only when the status changes.
   if ($('status').textContent !== message) $('status').textContent = message;
   $('reading-age').textContent = ageText;
@@ -332,7 +360,13 @@ async function refresh() {
   }
 }
 
-$('add-wind').addEventListener('click', () => window.alert('Tap not registered, please tap harder to add wind.'));
+$('add-wind').addEventListener('click', event => {
+  if (event.currentTarget.hidden) return;
+  // Extend the local boost with each tap while the previous taps drain away.
+  windBoostUntil = Math.max(windBoostUntil, performance.now()) + windBoostMsPerMph;
+  if (windBoostFrame === null) animateWindBoost();
+  else renderWindSpeed();
+});
 
 $('units').addEventListener('click', event => {
   const nextUnit = event.target.closest('button')?.dataset.unit;

@@ -124,6 +124,14 @@ button[aria-pressed="true"], select[data-selected="true"] { background: var(--wi
 .compass-values { position: relative; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .speed { color: var(--wind); font-size: clamp(29px, 10vw, 46px); font-weight: 750; letter-spacing: -.06em; line-height: 1; }
 .gust { color: var(--gust); font-size: 15px; font-weight: 650; }
+#wind-boost-label {
+  max-width: 9em;
+  margin-inline: auto;
+  color: var(--wind);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.1;
+}
 .thrash {
   position: relative;
   display: grid;
