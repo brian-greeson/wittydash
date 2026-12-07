@@ -66,8 +66,11 @@ let offset = 0;
 let failure = null;
 let loading = false;
 let loaded = false;
-const windBoostMsPerMph = 4000;
-let windBoostUntil = 0;
+const windBoostBaseDecay = 0.5;
+const windBoostStackDecay = 0.35;
+let windBoostMph = 0;
+let windBoostStartedAt = 0;
+let windBoostDecay = windBoostBaseDecay;
 let windBoostFrame = null;
 
 const chart = new Chart($('wind'), {
@@ -141,9 +144,14 @@ const chart = new Chart($('wind'), {
   }
 });
 
+function remainingWindBoost(now) {
+  const elapsedSeconds = (now - windBoostStartedAt) / 1000;
+  return Math.max(0, windBoostMph - windBoostDecay * elapsedSeconds);
+}
+
 function renderWindSpeed() {
   const speed = latest?.speed;
-  const boost = Math.max(0, windBoostUntil - performance.now()) / windBoostMsPerMph;
+  const boost = remainingWindBoost(performance.now());
   const text = formatSpeed(displaySpeed(speed == null ? null : speed + boost));
   const readout = $('speed');
   if (readout.textContent !== text) readout.textContent = text;
@@ -153,11 +161,11 @@ function renderWindSpeed() {
     label.hidden = !boosted;
     $('gust-reading').hidden = boosted;
   }
+  return boosted;
 }
 
 function animateWindBoost() {
-  renderWindSpeed();
-  windBoostFrame = performance.now() < windBoostUntil ? requestAnimationFrame(animateWindBoost) : null;
+  windBoostFrame = renderWindSpeed() ? requestAnimationFrame(animateWindBoost) : null;
 }
 
 function updateUnits() {
@@ -245,7 +253,7 @@ function setStatus(message, state, ageText = '') {
   if (windBoostFrame !== null && (state !== 'live' || !Number.isFinite(speed))) {
     cancelAnimationFrame(windBoostFrame);
     windBoostFrame = null;
-    windBoostUntil = 0;
+    windBoostMph = 0;
     renderWindSpeed();
   }
   // Change the live region only when the status changes.
@@ -362,8 +370,11 @@ async function refresh() {
 
 $('add-wind').addEventListener('click', event => {
   if (event.currentTarget.hidden) return;
-  // Extend the local boost with each tap while the previous taps drain away.
-  windBoostUntil = Math.max(windBoostUntil, performance.now()) + windBoostMsPerMph;
+  const now = performance.now();
+  windBoostMph = remainingWindBoost(now) + 1;
+  windBoostStartedAt = now;
+  // Each extra mph still stacked makes the combined boost fade faster.
+  windBoostDecay = windBoostBaseDecay + windBoostStackDecay * (windBoostMph - 1);
   if (windBoostFrame === null) animateWindBoost();
   else renderWindSpeed();
 });
