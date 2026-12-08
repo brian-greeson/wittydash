@@ -43,7 +43,7 @@ button, select {
 button[aria-pressed="true"], select[data-selected="true"] { background: var(--wind); border-color: var(--wind); color: #08232c; }
 :is(button, select):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .header-actions, .units { display: flex; gap: 4px; }
-#add-wind { padding-inline: 7px; white-space: nowrap; }
+#add-wind { padding-inline: 7px; white-space: nowrap; touch-action: manipulation; }
 .units button { min-width: 48px; padding: 0 8px; }
 
 @media (max-width: 360px) {
